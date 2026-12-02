@@ -495,6 +495,7 @@ main:
 	beqz a0, .Lend0
 	li a0, 2
 	sd a0, 8(s0)
+.Lstep0:
 	ld a0, 0(s0)
 	addi sp, sp, -16
 	sd a0, 0(sp)
@@ -948,6 +949,7 @@ main:
 	addi sp, sp, 16
 	add a0, t0, a0
 	sd a0, 0(s0)
+.Lstep0:
 	ld a0, 8(s0)
 	addi sp, sp, -16
 	sd a0, 0(sp)
@@ -1003,6 +1005,7 @@ main:
 	addi sp, sp, 16
 	add a0, t0, a0
 	sd a0, 0(s0)
+.Lstep0:
 	ld a0, 8(s0)
 	addi sp, sp, -16
 	sd a0, 0(sp)
@@ -1020,4 +1023,54 @@ main:
 	ret
 "#;
     asm_eq(compile(source), expected);
+}
+
+#[test]
+fn while_break_and_continue_jump_to_the_loop_labels() {
+    let expected = r#"
+	.text
+	.globl main
+main:
+.Lcond0:
+	li a0, 1
+	beqz a0, .Lend0
+	j .Lend0
+	j .Lcond0
+	j .Lcond0
+.Lend0:
+	ret
+"#;
+    asm_eq(
+        compile(
+            "
+int main() {
+    while (1) { break; continue; }
+}",
+        ),
+        expected,
+    );
+}
+
+#[test]
+fn for_continue_jumps_to_the_update_step() {
+    let expected = r#"
+	.text
+	.globl main
+main:
+.Lcond0:
+	j .Lstep0
+.Lstep0:
+	j .Lcond0
+.Lend0:
+	ret
+"#;
+    asm_eq(
+        compile(
+            "
+int main() {
+    for (;;) { continue; }
+}",
+        ),
+        expected,
+    );
 }

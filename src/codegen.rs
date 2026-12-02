@@ -7,6 +7,11 @@ struct Frame {
     size: i32,
 }
 
+struct LoopTarget {
+    break_to: String,
+    continue_to: String,
+}
+
 fn build_frame(body: &Block) -> Frame {
     let mut slots = Vec::new();
     let mut next_offset = 0;
@@ -48,7 +53,7 @@ fn collect_slots(statements: &[Statement], slots: &mut Vec<(String, i32)>, next_
                 collect_slots(std::slice::from_ref(body.as_ref()), slots, next_offset);
             }
             // these statements cannot declare names
-            Statement::Expr(_) | Statement::Return(_) => {}
+            Statement::Expr(_) | Statement::Return(_) | Statement::Break | Statement::Continue => {}
         }
     }
 }
@@ -128,6 +133,7 @@ pub fn codegen(statements: Vec<Statement>) -> Result<String, CodegenError> {
     let mut slot_index = 0;
 
     // run through the whole body and emit code for each statement in order
+    let mut loops = Vec::new();
     emit_statement(
         &Statement::Block(body),
         &mut assembly,
@@ -136,6 +142,7 @@ pub fn codegen(statements: Vec<Statement>) -> Result<String, CodegenError> {
         &mut has_return,
         &mut scopes,
         &mut slot_index,
+        &mut loops,
     )?;
 
     if empty {
@@ -184,6 +191,8 @@ fn emit_statement(
     has_return: &mut bool,
     scopes: &mut Vec<HashMap<String, i32>>,
     slot_index: &mut usize,
+    // one LoopTargets per enclosing loop, innermost last
+    loops: &mut Vec<LoopTarget>,
 ) -> Result<(), CodegenError> {
     match statement {
         Statement::Expr(expr) => emit_expr(expr, assembly, next_label, scopes)?,
@@ -204,6 +213,18 @@ fn emit_statement(
             // the expression's value is in a0; skip any statements after it
             emit_line(assembly, "j .Lmain_end");
         }
+        Statement::Break | Statement::Continue => {
+            // analysis rejects these outside a loop, so a loop is always on the stack
+            let targets = loops
+                .last()
+                .expect("loop control outside a loop passed analysis");
+            let target = if matches!(statement, Statement::Break) {
+                &targets.break_to
+            } else {
+                &targets.continue_to
+            };
+            emit_line(assembly, &format!("j {target}"));
+        }
         Statement::If {
             condition,
             then,
@@ -221,14 +242,14 @@ fn emit_statement(
                 emit_line(assembly, &format!("beqz a0, .Lelse{l}"));
                 // emit the then branch which gets ran if condition is true
                 emit_statement(
-                    then, assembly, next_label, frame, has_return, scopes, slot_index,
+                    then, assembly, next_label, frame, has_return, scopes, slot_index, loops,
                 )?;
                 // jump to the end of the if statement, skipping the else branch
                 emit_line(assembly, &format!("j .Lend{l}"));
                 // emit the else branch with its label
                 emit_label(assembly, &format!(".Lelse{l}"));
                 emit_statement(
-                    else_stmt, assembly, next_label, frame, has_return, scopes, slot_index,
+                    else_stmt, assembly, next_label, frame, has_return, scopes, slot_index, loops,
                 )?;
                 // skips to the end
                 emit_label(assembly, &format!(".Lend{l}"));
@@ -236,7 +257,7 @@ fn emit_statement(
                 // falsy condition jumps straight to the end
                 emit_line(assembly, &format!("beqz a0, .Lend{l}"));
                 emit_statement(
-                    then, assembly, next_label, frame, has_return, scopes, slot_index,
+                    then, assembly, next_label, frame, has_return, scopes, slot_index, loops,
                 )?;
                 emit_label(assembly, &format!(".Lend{l}"));
             }
@@ -252,10 +273,17 @@ fn emit_statement(
             // condition is false, go to the end and skip the body
             emit_line(assembly, &format!("beqz a0, .Lend{l}"));
 
-            // the body of the loop
-            emit_statement(
-                body, assembly, next_label, frame, has_return, scopes, slot_index,
-            )?;
+            // the body of the loop; continue re-checks the condition
+            loops.push(LoopTarget {
+                break_to: format!(".Lend{l}"),
+                continue_to: format!(".Lcond{l}"),
+            });
+            let result = emit_statement(
+                body, assembly, next_label, frame, has_return, scopes, slot_index, loops,
+            );
+            loops.pop();
+            result?;
+
             // loop back to the top and reeval the condition
             emit_line(assembly, &format!("j .Lcond{l}"));
             emit_label(assembly, &format!(".Lend{l}"));
@@ -269,7 +297,7 @@ fn emit_statement(
             // init runs before the loop starts
             if let Some(init) = init {
                 emit_statement(
-                    init, assembly, next_label, frame, has_return, scopes, slot_index,
+                    init, assembly, next_label, frame, has_return, scopes, slot_index, loops,
                 )?;
             }
 
@@ -284,10 +312,18 @@ fn emit_statement(
                 emit_line(assembly, &format!("beqz a0, .Lend{l}"));
             }
 
-            emit_statement(
-                body, assembly, next_label, frame, has_return, scopes, slot_index,
-            )?;
+            // continue skips to the update step, so it gets its own label
+            loops.push(LoopTarget {
+                break_to: format!(".Lend{l}"),
+                continue_to: format!(".Lstep{l}"),
+            });
+            let result = emit_statement(
+                body, assembly, next_label, frame, has_return, scopes, slot_index, loops,
+            );
+            loops.pop();
+            result?;
 
+            emit_label(assembly, &format!(".Lstep{l}"));
             // optional update
             if let Some(update) = update {
                 emit_expr(update, assembly, next_label, scopes)?;
@@ -302,7 +338,7 @@ fn emit_statement(
             // the pop must run even when a statement inside fails
             let result = statements.iter().try_for_each(|stmt| {
                 emit_statement(
-                    stmt, assembly, next_label, frame, has_return, scopes, slot_index,
+                    stmt, assembly, next_label, frame, has_return, scopes, slot_index, loops,
                 )
             });
             scopes.pop();
