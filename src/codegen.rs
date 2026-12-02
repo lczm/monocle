@@ -183,6 +183,8 @@ fn emit_label(assembly: &mut String, label: &str) {
     assembly.push_str(":\n");
 }
 
+// todo : maybe can bundle arguments together once functions need their own frames
+#[allow(clippy::too_many_arguments)]
 fn emit_statement(
     statement: &Statement,
     assembly: &mut String,
