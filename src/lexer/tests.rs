@@ -66,7 +66,7 @@ int main() {
         ),
         vec![
             TokenKind::Int,
-            TokenKind::Main,
+            TokenKind::Identifier("main".into()),
             TokenKind::LParen,
             TokenKind::RParen,
             TokenKind::LBrace,

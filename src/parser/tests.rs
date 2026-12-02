@@ -1,8 +1,18 @@
 use super::*;
 use crate::lexer::lex;
 
+// a function body wrapper for tests that exercise statements/expressions
+fn wrap(body: &str) -> String {
+    format!(
+        "int main() {{
+    {body}
+}}"
+    )
+}
+
 fn parse(source: &str) -> Result<Vec<Expr>, ParseError> {
-    let statements = parse_stmts(source)?;
+    // expression tests pass function-body snippets, so wrap them
+    let statements = parse_stmts(&wrap(source))?;
 
     // the expression tests below only deal with expressions, so unwrap
     // each statement and collect the expression it carries
@@ -18,6 +28,17 @@ fn parse(source: &str) -> Result<Vec<Expr>, ParseError> {
 }
 
 fn parse_stmts(source: &str) -> Result<Vec<Statement>, ParseError> {
+    parse_program(source).map(|program| {
+        program
+            .functions
+            .into_iter()
+            .next()
+            .expect("parser always emits one function")
+            .body
+    })
+}
+
+fn parse_program(source: &str) -> Result<Program, ParseError> {
     let tokens = lex(source).unwrap();
     Parser::new(tokens, source).parse_program()
 }
@@ -156,28 +177,40 @@ fn parse_unary_signs() {
 }
 
 #[test]
-fn wrapper_only_groups_expressions() {
-    let source = "
-int main() {
-}";
-    assert_eq!(parse(source).unwrap(), vec![]);
-    let source = "
-int main() {
-    (1 + (2 + 3));
-    4 * 5;
-}";
+fn wrapper_groups_statements_into_a_function() {
+    // an empty body has no statements
+    assert_eq!(parse_stmts("int main() {}").unwrap(), vec![]);
     assert_eq!(
-        parse(source).unwrap(),
+        parse_stmts("int main() { (1 + (2 + 3)); 4 * 5; }").unwrap(),
         vec![
-            binary(
+            Statement::Expr(binary(
                 BinaryOp::Add,
                 Expr::Integer(1),
                 binary(BinaryOp::Add, Expr::Integer(2), Expr::Integer(3)),
-            ),
-            binary(BinaryOp::Multiply, Expr::Integer(4), Expr::Integer(5)),
+            )),
+            Statement::Expr(binary(
+                BinaryOp::Multiply,
+                Expr::Integer(4),
+                Expr::Integer(5),
+            )),
         ]
     );
+    // the expression helper wraps bare snippets for us
     assert_eq!(parse("42;").unwrap(), vec![Expr::Integer(42)]);
+}
+
+#[test]
+fn function_name_is_parsed_with_its_span() {
+    // any identifier names the function; it is no longer a keyword
+    let program = parse_program("int f() { return 1; }").unwrap();
+    let [function] = program.functions.as_slice() else {
+        panic!("expected one function");
+    };
+    assert_ident(&function.name, "f", 4..5);
+    assert_eq!(function.body, vec![Statement::Return(Expr::Integer(1))]);
+
+    let program = parse_program("int main() {}").unwrap();
+    assert_ident(&program.functions[0].name, "main", 4..8);
 }
 
 #[test]
@@ -191,7 +224,7 @@ int main() {
         vec![Statement::Return(Expr::Integer(42))]
     );
     assert_eq!(
-        parse_stmts("return 1 + 2 * 3;").unwrap(),
+        parse_stmts(&wrap("return 1 + 2 * 3;")).unwrap(),
         vec![Statement::Return(binary(
             BinaryOp::Add,
             Expr::Integer(1),
@@ -347,26 +380,29 @@ int main() {
 #[test]
 fn reject_malformed_input_with_expected_token_and_span() {
     for (source, expected, span) in [
-        ("1 + * 2", "an integer, identifier or '('", 4..5),
-        ("(1 + 2;", "')'", 6..7),
-        (")", "an integer, identifier or '('", 0..1),
+        (
+            "int main() { 1 + * 2 }",
+            "an integer, identifier or '('",
+            17..18,
+        ),
+        ("int main() { (1 + 2; }", "')'", 19..20),
+        ("int main() { ) }", "an integer, identifier or '('", 13..14),
         // statements now own their terminator, so a missing ';' is reported
         // where the next token starts instead of as trailing garbage
-        ("1 2", "';'", 2..3),
-        ("1)", "';'", 1..2),
-        ("1++2", "';'", 1..3),
-        ("1--2", "';'", 1..3),
-        // intmain is now a valid (undeclared) identifier, so the error moves
-        // to the '(' that no longer continues the statement
-        ("intmain() {}", "';'", 7..8),
-        ("int main2() {}", "'main'", 4..9),
+        ("int main() { 1 2 }", "';'", 15..16),
+        ("int main() { 1) }", "';'", 14..15),
+        ("int main() { 1++2 }", "';'", 14..16),
+        ("int main() { 1--2 }", "';'", 14..16),
+        // a program must start with the one supported function form
+        ("intmain() {}", "'int'", 0..7),
+        ("int () {}", "a function name", 4..5),
         ("int main(1) {}", "')'", 9..10),
         ("int main() { 1 }", "';'", 15..16),
         ("int main() {} 1", "end of input", 14..15),
         ("int main() { int; }", "an identifier after 'int'", 16..17),
         ("int main() { int 5; }", "an identifier after 'int'", 17..18),
     ] {
-        let error = parse(source).unwrap_err();
+        let error = parse_stmts(source).unwrap_err();
         assert!(
             matches!(
                 error,
@@ -384,13 +420,13 @@ fn reject_malformed_input_with_expected_token_and_span() {
 #[test]
 fn report_missing_input_at_eof() {
     for (source, expected) in [
-        ("", "an integer, identifier or '('"),
-        ("1 +", "an integer, identifier or '('"),
-        ("(1 + 2", "')'"),
+        ("", "'int'"),
+        ("int main() { 1 +", "an integer, identifier or '('"),
+        ("int main() { (1 + 2", "')'"),
         ("int main() {", "a statement or '}'"),
         ("int main() { 1;", "a statement or '}'"),
     ] {
-        let error = parse(source).unwrap_err();
+        let error = parse_stmts(source).unwrap_err();
         assert!(
             matches!(
                 error,
@@ -430,13 +466,14 @@ fn parse_i64_max_literal_and_limits_style_min() {
 
 #[test]
 fn reject_integer_literals_outside_i64_range() {
-    for (source, span, value) in [
-        ("9223372036854775808", 0..19, 9223372036854775808_i128),
-        ("-9223372036854775808", 1..20, 9223372036854775808_i128),
-        ("-9223372036854775809", 1..20, 9223372036854775809_i128),
-        ("1 - 9223372036854775808", 4..23, 9223372036854775808_i128),
+    // spans are absolute in the wrapped source, where the body starts at 17
+    for (body, span, value) in [
+        ("9223372036854775808", 17..36, 9223372036854775808_i128),
+        ("-9223372036854775808", 18..37, 9223372036854775808_i128),
+        ("-9223372036854775809", 18..37, 9223372036854775809_i128),
+        ("1 - 9223372036854775808", 21..40, 9223372036854775808_i128),
     ] {
-        let error = parse(source).unwrap_err();
+        let error = parse_stmts(&wrap(body)).unwrap_err();
         assert!(
             matches!(
                 error,
@@ -446,19 +483,26 @@ fn reject_integer_literals_outside_i64_range() {
                     ..
                 } if actual_span == span.into() && actual_value == value
             ),
-            "{source}"
+            "{body}"
         );
     }
 }
 
 #[test]
 fn parse_supplied_tokens() {
-    let source = "1 + 2;";
-    let mut tokens = lex(source).unwrap();
-    tokens[2].kind = TokenKind::Integer(3);
+    let source = wrap("1 + 2;");
+    let mut tokens = lex(&source).unwrap();
+    tokens[7].kind = TokenKind::Integer(3);
 
     assert_eq!(
-        Parser::new(tokens, source).parse_program().unwrap(),
+        Parser::new(tokens, &source)
+            .parse_program()
+            .unwrap()
+            .functions
+            .into_iter()
+            .next()
+            .unwrap()
+            .body,
         vec![Statement::Expr(binary(
             BinaryOp::Add,
             Expr::Integer(1),

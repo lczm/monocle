@@ -33,10 +33,6 @@ pub enum TokenKind {
     Int,
     #[token("sizeof")]
     Sizeof,
-    // todo : this has to be removed in the future when
-    // the function names can be parsed
-    #[token("main")]
-    Main,
     #[token("return")]
     Return,
 

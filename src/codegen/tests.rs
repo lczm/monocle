@@ -2,7 +2,18 @@ use super::*;
 
 fn compile(source: &str) -> String {
     let tokens = crate::lex(source).unwrap();
-    codegen(crate::parse(tokens, source).unwrap()).unwrap()
+    let program = crate::parse(tokens, source).unwrap();
+    let function = program
+        .functions
+        .into_iter()
+        .next()
+        .expect("parser always emits one function");
+    codegen(function.body).unwrap()
+}
+
+// expression snippets are function bodies; wrap them
+fn compile_body(body: &str) -> String {
+    compile(&format!("int main() {{ {body} }}"))
 }
 
 fn asm_eq(actual: impl AsRef<str>, expected: impl AsRef<str>) {
@@ -46,7 +57,7 @@ main:
 
 #[test]
 fn unary_plus_and_minus() {
-    assert_eq!(compile("+42;"), compile("42;"));
+    assert_eq!(compile_body("+42;"), compile_body("42;"));
     let expected = r#"
 	.text
 	.globl main
@@ -55,7 +66,7 @@ main:
 	neg a0, a0
 	ret
 "#;
-    asm_eq(compile("-42;"), expected);
+    asm_eq(compile_body("-42;"), expected);
 }
 
 #[test]
@@ -74,7 +85,7 @@ main:
 	neg a0, a0
 	ret
 "#;
-    asm_eq(compile("-(1 + 2);"), expected);
+    asm_eq(compile_body("-(1 + 2);"), expected);
 }
 
 #[test]
@@ -102,7 +113,7 @@ main:
 "#
         );
         assert_eq!(
-            compile(&format!("20 {operator} 3;")),
+            compile_body(&format!("20 {operator} 3;")),
             expected.strip_prefix('\n').unwrap_or(expected.as_str()),
             "{operator}"
         );
@@ -135,7 +146,7 @@ main:
 "#
         );
         assert_eq!(
-            compile(&format!("20 {operator} 3;")),
+            compile_body(&format!("20 {operator} 3;")),
             expected.strip_prefix('\n').unwrap_or(expected.as_str()),
             "{operator}"
         );
@@ -163,7 +174,7 @@ main:
 	sub a0, t0, a0
 	ret
 "#;
-    asm_eq(compile("10 - (6 - 2);"), expected);
+    asm_eq(compile_body("10 - (6 - 2);"), expected);
 }
 
 #[test]
@@ -249,7 +260,7 @@ main:
 .Ldone0:
 	ret
 "#;
-    asm_eq(compile("1 && 2;"), expected);
+    asm_eq(compile_body("1 && 2;"), expected);
 }
 
 #[test]
@@ -268,7 +279,7 @@ main:
 .Ldone0:
 	ret
 "#;
-    asm_eq(compile("1 || 0;"), expected);
+    asm_eq(compile_body("1 || 0;"), expected);
 }
 
 #[test]
@@ -293,7 +304,7 @@ main:
 .Ldone0:
 	ret
 "#;
-    asm_eq(compile("0 && (1 + 2);"), expected);
+    asm_eq(compile_body("0 && (1 + 2);"), expected);
 }
 
 #[test]
@@ -319,7 +330,7 @@ main:
 .Ldone1:
 	ret
 "#;
-    asm_eq(compile("1 && 0 || 1;"), expected);
+    asm_eq(compile_body("1 && 0 || 1;"), expected);
 }
 
 #[test]
@@ -755,8 +766,9 @@ int main() {
     return x + z;
 }";
     let tokens = crate::lex(source).unwrap();
-    let statements = crate::parse(tokens, source).unwrap();
-    assert_eq!(codegen(statements).unwrap_err(), expected_error);
+    let program = crate::parse(tokens, source).unwrap();
+    let function = program.functions.into_iter().next().unwrap();
+    assert_eq!(codegen(function.body).unwrap_err(), expected_error);
 
     // writing to `z` with an assignment
     let source = "
@@ -768,8 +780,9 @@ int main() {
     z = 2;
 }";
     let tokens = crate::lex(source).unwrap();
-    let statements = crate::parse(tokens, source).unwrap();
-    assert_eq!(codegen(statements).unwrap_err(), expected_error);
+    let program = crate::parse(tokens, source).unwrap();
+    let function = program.functions.into_iter().next().unwrap();
+    assert_eq!(codegen(function.body).unwrap_err(), expected_error);
 }
 
 #[test]

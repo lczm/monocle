@@ -80,6 +80,17 @@ pub struct Block {
     pub statements: Vec<Statement>,
 }
 
+#[derive(Debug, PartialEq)]
+pub struct Program {
+    pub functions: Vec<Function>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Function {
+    pub name: Identifier,
+    pub body: Vec<Statement>,
+}
+
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum UnaryOp {
     Plus,
@@ -119,33 +130,42 @@ impl<'a> Parser<'a> {
         }
     }
 
-    pub(crate) fn parse_program(&mut self) -> Result<Vec<Statement>, ParseError> {
+    pub(crate) fn parse_program(&mut self) -> Result<Program, ParseError> {
         let mut statements = Vec::new();
 
-        // hard code the int main
-        if self.peek() == Some(TokenKind::Int) {
-            self.expect(TokenKind::Int, "'int'")?;
-            self.expect(TokenKind::Main, "'main'")?;
-            self.expect(TokenKind::LParen, "'('")?;
-            self.expect(TokenKind::RParen, "')'")?;
-            self.expect(TokenKind::LBrace, "'{'")?;
-
-            while self.peek() != Some(TokenKind::RBrace) {
-                if self.peek().is_none() {
-                    return Err(self.expected_error("a statement or '}'"));
-                }
-                statements.push(self.parse_stmt()?);
+        // always expect ints for now
+        // todo: change to parsing somet type in the future
+        self.expect(TokenKind::Int, "'int'")?;
+        let name = match self.peek() {
+            Some(TokenKind::Identifier(name)) => {
+                let span = self.iter.peek().unwrap().span;
+                self.iter.next();
+                Identifier { name, span }
             }
-            self.expect(TokenKind::RBrace, "'}'")?;
-        } else {
+            _ => return Err(self.expected_error("a function name")),
+        };
+        self.expect(TokenKind::LParen, "'('")?;
+        self.expect(TokenKind::RParen, "')'")?;
+        self.expect(TokenKind::LBrace, "'{'")?;
+
+        while self.peek() != Some(TokenKind::RBrace) {
+            if self.peek().is_none() {
+                return Err(self.expected_error("a statement or '}'"));
+            }
             statements.push(self.parse_stmt()?);
         }
+        self.expect(TokenKind::RBrace, "'}'")?;
 
         if self.peek().is_some() {
             return Err(self.expected_error("end of input"));
         }
 
-        Ok(statements)
+        Ok(Program {
+            functions: vec![Function {
+                name,
+                body: statements,
+            }],
+        })
     }
 
     // stmts are

@@ -39,12 +39,17 @@ fn main() -> miette::Result<()> {
     }
 
     let tokens = monocle::lex(&source)?;
-    let statements = monocle::parse(tokens, &source)?;
+    // todo : this always emits 1 function for now
+    let function = monocle::parse(tokens, &source)?
+        .functions
+        .into_iter()
+        .next()
+        .expect("parser always emits one function");
 
     // analysis step
-    monocle::analyze(&statements, &source)?;
+    monocle::analyze(&function.body, &source)?;
 
-    print!("{}", monocle::codegen(statements)?);
+    print!("{}", monocle::codegen(function.body)?);
 
     Ok(())
 }
@@ -56,7 +61,11 @@ fn read_source(path: Option<&Path>) -> miette::Result<String> {
             .wrap_err_with(|| format!("failed to read {}", path.display()));
     }
 
-    Ok("(1 + (2 + 3));".to_string())
+    Ok(r#"
+int main() {
+    (1 + (2 + 3));
+}"#
+    .to_string())
 }
 
 fn run_lex(source: &str) -> miette::Result<()> {
@@ -68,8 +77,8 @@ fn run_lex(source: &str) -> miette::Result<()> {
 
 fn run_parse(source: &str) -> miette::Result<()> {
     let tokens = monocle::lex(source)?;
-    let expressions = monocle::parse(tokens, source)?;
-    println!("{expressions:#?}");
+    let program = monocle::parse(tokens, source)?;
+    println!("{program:#?}");
     Ok(())
 }
 
@@ -87,9 +96,13 @@ fn run_program(file: &Path) -> miette::Result<()> {
 
     let source = read_source(Some(file))?;
     let tokens = monocle::lex(&source)?;
-    let statements = monocle::parse(tokens, &source)?;
-    monocle::analyze(&statements, &source)?;
-    let assembly = monocle::codegen(statements)?;
+    let function = monocle::parse(tokens, &source)?
+        .functions
+        .into_iter()
+        .next()
+        .expect("parser always emits one function");
+    monocle::analyze(&function.body, &source)?;
+    let assembly = monocle::codegen(function.body)?;
 
     // write it out to a file and link it separately
     fs::write(OUT_ASM, &assembly)

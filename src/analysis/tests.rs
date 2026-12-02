@@ -2,8 +2,13 @@ use super::*;
 
 fn analyze(source: &str) -> Result<(), AnalysisError> {
     let tokens = crate::lex(source).unwrap();
-    let statements = crate::parse(tokens, source).unwrap();
-    super::analyze(&statements, source)
+    let program = crate::parse(tokens, source).unwrap();
+    let function = program
+        .functions
+        .into_iter()
+        .next()
+        .expect("parser always emits one function");
+    super::analyze(&function.body, source)
 }
 
 #[test]
