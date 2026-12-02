@@ -14,7 +14,7 @@ pub(crate) fn analyze(statements: &[Statement], source: &str) -> Result<(), Anal
     // the last scope is the current scope
     let mut scopes: Vec<HashSet<String>> = vec![HashSet::new()];
     for statement in statements {
-        check_stmt(statement, &mut scopes, source)?;
+        check_stmt(statement, &mut scopes, source, 0)?;
     }
     Ok(())
 }
@@ -24,6 +24,7 @@ fn check_stmt(
     statement: &Statement,
     scopes: &mut Vec<HashSet<String>>,
     source: &str,
+    loop_depth: usize,
 ) -> Result<(), AnalysisError> {
     match statement {
         Statement::Expr(expr) | Statement::Return(expr) => check_expr(expr, scopes, source),
@@ -39,16 +40,16 @@ fn check_stmt(
             else_stmt,
         } => {
             check_expr(condition, scopes, source)?;
-            check_stmt(then, scopes, source)?;
+            check_stmt(then, scopes, source, loop_depth)?;
             // only if there is an else statement then check
             if let Some(else_stmt) = else_stmt {
-                check_stmt(else_stmt, scopes, source)?;
+                check_stmt(else_stmt, scopes, source, loop_depth)?;
             }
             Ok(())
         }
         Statement::While { condition, body } => {
             check_expr(condition, scopes, source)?;
-            check_stmt(body, scopes, source)
+            check_stmt(body, scopes, source, loop_depth + 1)
         }
         Statement::For {
             init,
@@ -57,7 +58,7 @@ fn check_stmt(
             body,
         } => {
             if let Some(init) = init {
-                check_stmt(init, scopes, source)?;
+                check_stmt(init, scopes, source, loop_depth)?;
             }
             if let Some(condition) = condition {
                 check_expr(condition, scopes, source)?;
@@ -65,7 +66,19 @@ fn check_stmt(
             if let Some(update) = update {
                 check_expr(update, scopes, source)?;
             }
-            check_stmt(body, scopes, source)
+            check_stmt(body, scopes, source, loop_depth + 1)
+        }
+        // only a loop can jump; a block does not reset the depth
+        Statement::Break | Statement::Continue => {
+            if loop_depth == 0 {
+                let keyword = if matches!(statement, Statement::Break) {
+                    "break"
+                } else {
+                    "continue"
+                };
+                return Err(AnalysisError::LoopControlOutsideLoop { keyword });
+            }
+            Ok(())
         }
         Statement::Block(Block { statements }) => {
             // a block is a new scope: its names must disappear when it ends
@@ -73,7 +86,7 @@ fn check_stmt(
             // the pop must run even when a statement inside fails
             let result = statements
                 .iter()
-                .try_for_each(|stmt| check_stmt(stmt, scopes, source));
+                .try_for_each(|stmt| check_stmt(stmt, scopes, source, loop_depth));
             scopes.pop();
             result
         }

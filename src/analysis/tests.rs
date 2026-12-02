@@ -283,3 +283,50 @@ int main() {
         "{error:?}"
     );
 }
+
+#[test]
+fn break_and_continue_inside_a_loop_are_allowed() {
+    let source = "
+int main() {
+    while (1) {
+        if (1) break;
+        continue;
+    }
+    for (;;) {
+        break;
+    }
+}";
+    assert_eq!(analyze(source), Ok(()));
+}
+
+#[test]
+fn break_outside_a_loop_is_flagged() {
+    let source = "
+int main() {
+    break;
+}";
+    assert!(
+        matches!(
+            analyze(source).unwrap_err(),
+            AnalysisError::LoopControlOutsideLoop { keyword: "break" }
+        ),
+        "expected a break-outside-loop error"
+    );
+}
+
+#[test]
+fn continue_outside_a_loop_is_flagged() {
+    let source = "
+int main() {
+    { continue; }
+}";
+    assert!(
+        matches!(
+            analyze(source).unwrap_err(),
+            AnalysisError::LoopControlOutsideLoop {
+                keyword: "continue"
+            }
+        ),
+        "expected a continue-outside-loop error"
+    );
+}
