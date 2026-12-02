@@ -806,3 +806,27 @@ int main() {
         })]
     );
 }
+
+#[test]
+fn parse_break_and_continue() {
+    let source = "
+int main() {
+    while (1) {
+        break;
+        continue;
+    }
+    for (;;) break;
+}";
+    assert_eq!(
+        parse_stmts(source).unwrap(),
+        vec![
+            Statement::While {
+                condition: Expr::Integer(1),
+                body: Box::new(Statement::Block(Block {
+                    statements: vec![Statement::Break, Statement::Continue],
+                })),
+            },
+            for_loop(None, None, None, Statement::Break),
+        ]
+    );
+}

@@ -67,6 +67,9 @@ pub enum Statement {
         update: Option<Expr>,
         body: Box<Statement>,
     },
+    // "break;" and "continue;"
+    Break,
+    Continue,
     // "{ ... }"
     Block(Block),
 }
@@ -149,6 +152,7 @@ impl<'a> Parser<'a> {
     //     | "x = expr;" | "int x = expr;" | "int x;" | "return expr;" | "expr;"
     //     | "if (expr) stmt" or "if (expr) stmt else stmt"
     //     | "while (expr) stmt" | "for (stmt?; expr?; expr?) stmt"
+    //     | "break;" | "continue;"
     //     | "{ ... }"
     fn parse_stmt(&mut self) -> Result<Statement, ParseError> {
         if self.peek() == Some(TokenKind::If) {
@@ -222,6 +226,18 @@ impl<'a> Parser<'a> {
                 update,
                 body,
             });
+        }
+
+        // "break;" and "continue;", legality is checked by analysis
+        if self.peek() == Some(TokenKind::Break) {
+            self.iter.next();
+            self.expect(TokenKind::Semicolon, "';'")?;
+            return Ok(Statement::Break);
+        }
+        if self.peek() == Some(TokenKind::Continue) {
+            self.iter.next();
+            self.expect(TokenKind::Semicolon, "';'")?;
+            return Ok(Statement::Continue);
         }
 
         // return expressions
