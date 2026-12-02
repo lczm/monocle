@@ -8,9 +8,10 @@ parse:
 	cargo run -- -p $(word 2,$(MAKECMDGOALS))
 run:
 	cargo run -- -r $(word 2,$(MAKECMDGOALS))
-
 test:
 	cargo test
+lint:
+	cargo clippy --all-targets --all-features -- -D warnings
 
 # bare `make <file>` defaults to run; skipped when a mode goal already ran it
 %: force
