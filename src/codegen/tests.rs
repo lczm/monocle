@@ -3,12 +3,7 @@ use super::*;
 fn compile(source: &str) -> String {
     let tokens = crate::lex(source).unwrap();
     let program = crate::parse(tokens, source).unwrap();
-    let function = program
-        .functions
-        .into_iter()
-        .next()
-        .expect("parser always emits one function");
-    codegen(function).unwrap()
+    codegen(program).unwrap()
 }
 
 // expression snippets are function bodies; wrap them
@@ -16,13 +11,15 @@ fn compile_body(body: &str) -> String {
     compile(&format!("int main() {{ {body} }}"))
 }
 
-fn program(statements: Vec<Statement>) -> crate::Function {
-    crate::Function {
-        name: crate::Identifier {
-            name: "main".into(),
-            span: (0..0).into(),
-        },
-        body: statements,
+fn program(statements: Vec<Statement>) -> crate::Program {
+    crate::Program {
+        functions: vec![crate::Function {
+            name: crate::Identifier {
+                name: "main".into(),
+                span: (0..0).into(),
+            },
+            body: statements,
+        }],
     }
 }
 
@@ -239,6 +236,37 @@ f:
 	ret
 "#;
     asm_eq(compile("int f() { return 1; }"), expected);
+}
+
+#[test]
+fn emits_every_function_in_the_program() {
+    let expected = r#"
+	.text
+	.globl f
+f:
+	li a0, 1
+	j .Lf_end
+.Lf_end:
+	ret
+	.text
+	.globl main
+main:
+	li a0, 2
+	j .Lmain_end
+.Lmain_end:
+	ret
+"#;
+    asm_eq(
+        compile("int f() { return 1; } int main() { return 2; }"),
+        expected,
+    );
+}
+
+#[test]
+fn local_labels_stay_unique_across_functions() {
+    let asm = compile("int f() { if (1) return 1; } int g() { if (1) return 2; }");
+    assert!(asm.contains(".Lend0:"));
+    assert!(asm.contains(".Lend1:"));
 }
 
 #[test]
@@ -791,8 +819,7 @@ int main() {
 }";
     let tokens = crate::lex(source).unwrap();
     let program = crate::parse(tokens, source).unwrap();
-    let function = program.functions.into_iter().next().unwrap();
-    assert_eq!(codegen(function).unwrap_err(), expected_error);
+    assert_eq!(codegen(program).unwrap_err(), expected_error);
 
     // writing to `z` with an assignment
     let source = "
@@ -805,8 +832,7 @@ int main() {
 }";
     let tokens = crate::lex(source).unwrap();
     let program = crate::parse(tokens, source).unwrap();
-    let function = program.functions.into_iter().next().unwrap();
-    assert_eq!(codegen(function).unwrap_err(), expected_error);
+    assert_eq!(codegen(program).unwrap_err(), expected_error);
 }
 
 #[test]

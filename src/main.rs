@@ -39,17 +39,14 @@ fn main() -> miette::Result<()> {
     }
 
     let tokens = monocle::lex(&source)?;
-    // todo : this always emits 1 function for now
-    let function = monocle::parse(tokens, &source)?
-        .functions
-        .into_iter()
-        .next()
-        .expect("parser always emits one function");
+    let program = monocle::parse(tokens, &source)?;
 
     // analysis step
-    monocle::analyze(&function.body, &source)?;
+    for function in &program.functions {
+        monocle::analyze(&function.body, &source)?;
+    }
 
-    print!("{}", monocle::codegen(function)?);
+    print!("{}", monocle::codegen(program)?);
 
     Ok(())
 }
@@ -96,13 +93,11 @@ fn run_program(file: &Path) -> miette::Result<()> {
 
     let source = read_source(Some(file))?;
     let tokens = monocle::lex(&source)?;
-    let function = monocle::parse(tokens, &source)?
-        .functions
-        .into_iter()
-        .next()
-        .expect("parser always emits one function");
-    monocle::analyze(&function.body, &source)?;
-    let assembly = monocle::codegen(function)?;
+    let program = monocle::parse(tokens, &source)?;
+    for function in &program.functions {
+        monocle::analyze(&function.body, &source)?;
+    }
+    let assembly = monocle::codegen(program)?;
 
     // write it out to a file and link it separately
     fs::write(OUT_ASM, &assembly)

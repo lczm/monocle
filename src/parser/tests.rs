@@ -214,6 +214,18 @@ fn function_name_is_parsed_with_its_span() {
 }
 
 #[test]
+fn parse_multiple_functions() {
+    let program = parse_program("int f() { return 1; } int g() { return 2; }").unwrap();
+    assert_eq!(program.functions.len(), 2);
+    assert_ident(&program.functions[0].name, "f", 4..5);
+    assert_ident(&program.functions[1].name, "g", 26..27);
+    assert_eq!(
+        program.functions[1].body,
+        vec![Statement::Return(Expr::Integer(2))]
+    );
+}
+
+#[test]
 fn parse_return_statements() {
     let source = "
 int main() {
@@ -398,7 +410,7 @@ fn reject_malformed_input_with_expected_token_and_span() {
         ("int () {}", "a function name", 4..5),
         ("int main(1) {}", "')'", 9..10),
         ("int main() { 1 }", "';'", 15..16),
-        ("int main() {} 1", "end of input", 14..15),
+        ("int main() {} 1", "'int'", 14..15),
         ("int main() { int; }", "an identifier after 'int'", 16..17),
         ("int main() { int 5; }", "an identifier after 'int'", 17..18),
     ] {

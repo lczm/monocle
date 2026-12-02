@@ -131,10 +131,25 @@ impl<'a> Parser<'a> {
     }
 
     pub(crate) fn parse_program(&mut self) -> Result<Program, ParseError> {
+        let mut functions = Vec::new();
+        // todo: add name check for collision in the future
+        while self.peek().is_some() {
+            functions.push(self.parse_function()?);
+        }
+
+        // an empty translation unit has no entry point
+        if functions.is_empty() {
+            return Err(self.expected_error("'int'"));
+        }
+
+        Ok(Program { functions })
+    }
+
+    fn parse_function(&mut self) -> Result<Function, ParseError> {
         let mut statements = Vec::new();
 
         // always expect ints for now
-        // todo: change to parsing somet type in the future
+        // todo: change to parsing some type in the future
         self.expect(TokenKind::Int, "'int'")?;
         let name = match self.peek() {
             Some(TokenKind::Identifier(name)) => {
@@ -156,15 +171,9 @@ impl<'a> Parser<'a> {
         }
         self.expect(TokenKind::RBrace, "'}'")?;
 
-        if self.peek().is_some() {
-            return Err(self.expected_error("end of input"));
-        }
-
-        Ok(Program {
-            functions: vec![Function {
-                name,
-                body: statements,
-            }],
+        Ok(Function {
+            name,
+            body: statements,
         })
     }
 

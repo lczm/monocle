@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{BinaryOp, Block, Expr, Function, Statement, UnaryOp, errors::CodegenError};
+use crate::{BinaryOp, Block, Expr, Function, Program, Statement, UnaryOp, errors::CodegenError};
 
 struct Frame {
     slots: Vec<(String, i32)>,
@@ -102,7 +102,23 @@ fn lookup_slot(scopes: &[HashMap<String, i32>], name: &str) -> Result<i32, Codeg
 }
 
 // takes ast and emits RV64IM asm
-pub fn codegen(function: Function) -> Result<String, CodegenError> {
+pub fn codegen(program: Program) -> Result<String, CodegenError> {
+    let mut assembly = String::new();
+    // local labels are file-scoped, so number them across every function
+    let mut next_label = 0_u32;
+
+    for function in program.functions {
+        emit_function(function, &mut assembly, &mut next_label)?;
+    }
+
+    Ok(assembly)
+}
+
+fn emit_function(
+    function: Function,
+    assembly: &mut String,
+    next_label: &mut u32,
+) -> Result<(), CodegenError> {
     let Function {
         name,
         body: statements,
@@ -110,27 +126,19 @@ pub fn codegen(function: Function) -> Result<String, CodegenError> {
     let name = name.name;
     let end_label = format!(".L{name}_end");
 
-    let mut assembly = String::new();
-    emit_headers(&mut assembly, &name);
+    emit_headers(assembly, &name);
 
     let empty = statements.is_empty();
-    // put the whole program in 1 block for now, when we have functions
-    // then it emits one block per function
     let body = Block { statements };
 
-    // todo: when we parse individual functions, we have to build a frame for each function
-    // but for now, this can just be a single frame for the entire program
     let frame = build_frame(&body);
     let has_frame = frame.size > 0;
     if has_frame {
-        reserve_stack(&mut assembly, frame.size);
-        emit_frame_pointer(&mut assembly);
+        reserve_stack(assembly, frame.size);
+        emit_frame_pointer(assembly);
     }
 
     let mut has_return = false;
-    // labels that we need to emit for short-circuit jumps
-    // they need to be unique so we increment per use of And / Or / if
-    let mut next_label = 0_u32;
 
     // scope stack that pushes and pops, add a global scope
     let mut scopes: Vec<HashMap<String, i32>> = Vec::new();
@@ -143,8 +151,8 @@ pub fn codegen(function: Function) -> Result<String, CodegenError> {
     let mut loops = Vec::new();
     emit_statement(
         &Statement::Block(body),
-        &mut assembly,
-        &mut next_label,
+        assembly,
+        next_label,
         &frame,
         &end_label,
         &mut has_return,
@@ -154,18 +162,18 @@ pub fn codegen(function: Function) -> Result<String, CodegenError> {
     )?;
 
     if empty {
-        emit_line(&mut assembly, "li a0, 0");
+        emit_line(assembly, "li a0, 0");
     }
     if has_return {
-        emit_label(&mut assembly, &end_label);
+        emit_label(assembly, &end_label);
     }
 
     // give the frame back on both the fallthrough and the return-jump path
     if has_frame {
-        release_stack(&mut assembly, frame.size);
+        release_stack(assembly, frame.size);
     }
-    emit_line(&mut assembly, "ret");
-    Ok(assembly)
+    emit_line(assembly, "ret");
+    Ok(())
 }
 
 fn emit_frame_pointer(assembly: &mut String) {
