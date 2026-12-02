@@ -64,6 +64,13 @@ pub enum AnalysisError {
         span: SourceSpan,
         name: String,
     },
+
+    #[error("`{keyword}` used outside a loop")]
+    #[diagnostic(
+        code(monocle::loop_control_outside_loop),
+        help("`break` and `continue` only make sense inside `while` or `for`")
+    )]
+    LoopControlOutsideLoop { keyword: &'static str },
 }
 
 // codegen's name lookup is a defensive backstop; the real, span-carrying
