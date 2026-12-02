@@ -8,12 +8,22 @@ fn compile(source: &str) -> String {
         .into_iter()
         .next()
         .expect("parser always emits one function");
-    codegen(function.body).unwrap()
+    codegen(function).unwrap()
 }
 
 // expression snippets are function bodies; wrap them
 fn compile_body(body: &str) -> String {
     compile(&format!("int main() {{ {body} }}"))
+}
+
+fn program(statements: Vec<Statement>) -> crate::Function {
+    crate::Function {
+        name: crate::Identifier {
+            name: "main".into(),
+            span: (0..0).into(),
+        },
+        body: statements,
+    }
 }
 
 fn asm_eq(actual: impl AsRef<str>, expected: impl AsRef<str>) {
@@ -33,7 +43,7 @@ main:
 	li a0, 0
 	ret
 "#;
-    asm_eq(codegen(vec![]).unwrap(), expected);
+    asm_eq(codegen(program(vec![])).unwrap(), expected);
 }
 
 #[test]
@@ -49,7 +59,7 @@ main:
 "#
         );
         asm_eq(
-            codegen(vec![Statement::Expr(Expr::Integer(value))]).unwrap(),
+            codegen(program(vec![Statement::Expr(Expr::Integer(value))])).unwrap(),
             expected,
         );
     }
@@ -215,6 +225,20 @@ main:
 	ret
 "#;
     asm_eq(compile(source), expected);
+}
+
+#[test]
+fn function_name_drives_symbol_and_return_label() {
+    let expected = r#"
+	.text
+	.globl f
+f:
+	li a0, 1
+	j .Lf_end
+.Lf_end:
+	ret
+"#;
+    asm_eq(compile("int f() { return 1; }"), expected);
 }
 
 #[test]
@@ -768,7 +792,7 @@ int main() {
     let tokens = crate::lex(source).unwrap();
     let program = crate::parse(tokens, source).unwrap();
     let function = program.functions.into_iter().next().unwrap();
-    assert_eq!(codegen(function.body).unwrap_err(), expected_error);
+    assert_eq!(codegen(function).unwrap_err(), expected_error);
 
     // writing to `z` with an assignment
     let source = "
@@ -782,7 +806,7 @@ int main() {
     let tokens = crate::lex(source).unwrap();
     let program = crate::parse(tokens, source).unwrap();
     let function = program.functions.into_iter().next().unwrap();
-    assert_eq!(codegen(function.body).unwrap_err(), expected_error);
+    assert_eq!(codegen(function).unwrap_err(), expected_error);
 }
 
 #[test]

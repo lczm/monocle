@@ -49,7 +49,7 @@ fn main() -> miette::Result<()> {
     // analysis step
     monocle::analyze(&function.body, &source)?;
 
-    print!("{}", monocle::codegen(function.body)?);
+    print!("{}", monocle::codegen(function)?);
 
     Ok(())
 }
@@ -102,7 +102,7 @@ fn run_program(file: &Path) -> miette::Result<()> {
         .next()
         .expect("parser always emits one function");
     monocle::analyze(&function.body, &source)?;
-    let assembly = monocle::codegen(function.body)?;
+    let assembly = monocle::codegen(function)?;
 
     // write it out to a file and link it separately
     fs::write(OUT_ASM, &assembly)

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{BinaryOp, Block, Expr, Statement, UnaryOp, errors::CodegenError};
+use crate::{BinaryOp, Block, Expr, Function, Statement, UnaryOp, errors::CodegenError};
 
 struct Frame {
     slots: Vec<(String, i32)>,
@@ -102,9 +102,16 @@ fn lookup_slot(scopes: &[HashMap<String, i32>], name: &str) -> Result<i32, Codeg
 }
 
 // takes ast and emits RV64IM asm
-pub fn codegen(statements: Vec<Statement>) -> Result<String, CodegenError> {
+pub fn codegen(function: Function) -> Result<String, CodegenError> {
+    let Function {
+        name,
+        body: statements,
+    } = function;
+    let name = name.name;
+    let end_label = format!(".L{name}_end");
+
     let mut assembly = String::new();
-    emit_headers(&mut assembly);
+    emit_headers(&mut assembly, &name);
 
     let empty = statements.is_empty();
     // put the whole program in 1 block for now, when we have functions
@@ -139,6 +146,7 @@ pub fn codegen(statements: Vec<Statement>) -> Result<String, CodegenError> {
         &mut assembly,
         &mut next_label,
         &frame,
+        &end_label,
         &mut has_return,
         &mut scopes,
         &mut slot_index,
@@ -149,7 +157,7 @@ pub fn codegen(statements: Vec<Statement>) -> Result<String, CodegenError> {
         emit_line(&mut assembly, "li a0, 0");
     }
     if has_return {
-        emit_label(&mut assembly, ".Lmain_end");
+        emit_label(&mut assembly, &end_label);
     }
 
     // give the frame back on both the fallthrough and the return-jump path
@@ -166,10 +174,10 @@ fn emit_frame_pointer(assembly: &mut String) {
     emit_line(assembly, "mv s0, sp");
 }
 
-fn emit_headers(assembly: &mut String) {
+fn emit_headers(assembly: &mut String, name: &str) {
     emit_line(assembly, ".text");
-    emit_line(assembly, ".globl main");
-    emit_label(assembly, "main");
+    emit_line(assembly, &format!(".globl {name}"));
+    emit_label(assembly, name);
 }
 
 fn emit_line(assembly: &mut String, line: &str) {
@@ -190,6 +198,7 @@ fn emit_statement(
     assembly: &mut String,
     next_label: &mut u32,
     frame: &Frame,
+    end_label: &str,
     has_return: &mut bool,
     scopes: &mut Vec<HashMap<String, i32>>,
     slot_index: &mut usize,
@@ -213,7 +222,7 @@ fn emit_statement(
             *has_return = true;
             emit_expr(expr, assembly, next_label, scopes)?;
             // the expression's value is in a0; skip any statements after it
-            emit_line(assembly, "j .Lmain_end");
+            emit_line(assembly, &format!("j {end_label}"));
         }
         Statement::Break | Statement::Continue => {
             // analysis rejects these outside a loop, so a loop is always on the stack
@@ -244,14 +253,16 @@ fn emit_statement(
                 emit_line(assembly, &format!("beqz a0, .Lelse{l}"));
                 // emit the then branch which gets ran if condition is true
                 emit_statement(
-                    then, assembly, next_label, frame, has_return, scopes, slot_index, loops,
+                    then, assembly, next_label, frame, end_label, has_return, scopes, slot_index,
+                    loops,
                 )?;
                 // jump to the end of the if statement, skipping the else branch
                 emit_line(assembly, &format!("j .Lend{l}"));
                 // emit the else branch with its label
                 emit_label(assembly, &format!(".Lelse{l}"));
                 emit_statement(
-                    else_stmt, assembly, next_label, frame, has_return, scopes, slot_index, loops,
+                    else_stmt, assembly, next_label, frame, end_label, has_return, scopes,
+                    slot_index, loops,
                 )?;
                 // skips to the end
                 emit_label(assembly, &format!(".Lend{l}"));
@@ -259,7 +270,8 @@ fn emit_statement(
                 // falsy condition jumps straight to the end
                 emit_line(assembly, &format!("beqz a0, .Lend{l}"));
                 emit_statement(
-                    then, assembly, next_label, frame, has_return, scopes, slot_index, loops,
+                    then, assembly, next_label, frame, end_label, has_return, scopes, slot_index,
+                    loops,
                 )?;
                 emit_label(assembly, &format!(".Lend{l}"));
             }
@@ -281,7 +293,7 @@ fn emit_statement(
                 continue_to: format!(".Lcond{l}"),
             });
             let result = emit_statement(
-                body, assembly, next_label, frame, has_return, scopes, slot_index, loops,
+                body, assembly, next_label, frame, end_label, has_return, scopes, slot_index, loops,
             );
             loops.pop();
             result?;
@@ -299,7 +311,8 @@ fn emit_statement(
             // init runs before the loop starts
             if let Some(init) = init {
                 emit_statement(
-                    init, assembly, next_label, frame, has_return, scopes, slot_index, loops,
+                    init, assembly, next_label, frame, end_label, has_return, scopes, slot_index,
+                    loops,
                 )?;
             }
 
@@ -320,7 +333,7 @@ fn emit_statement(
                 continue_to: format!(".Lstep{l}"),
             });
             let result = emit_statement(
-                body, assembly, next_label, frame, has_return, scopes, slot_index, loops,
+                body, assembly, next_label, frame, end_label, has_return, scopes, slot_index, loops,
             );
             loops.pop();
             result?;
@@ -340,7 +353,8 @@ fn emit_statement(
             // the pop must run even when a statement inside fails
             let result = statements.iter().try_for_each(|stmt| {
                 emit_statement(
-                    stmt, assembly, next_label, frame, has_return, scopes, slot_index, loops,
+                    stmt, assembly, next_label, frame, end_label, has_return, scopes, slot_index,
+                    loops,
                 )
             });
             scopes.pop();
