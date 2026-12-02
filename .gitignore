@@ -4,3 +4,4 @@
 .vscode/
 *.md
 !/README.md
+*.html
