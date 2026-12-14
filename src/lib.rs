@@ -19,6 +19,6 @@ pub fn parse(tokens: Vec<Token>, source: &str) -> Result<Program, AppError> {
         .map_err(|e| AppError::from(Box::new(e)))
 }
 
-pub fn analyze(statements: &[Statement], source: &str) -> Result<(), AnalysisError> {
-    analysis::analyze(statements, source)
+pub fn analyze(program: &Program, source: &str) -> Result<(), AnalysisError> {
+    analysis::analyze(program, source)
 }

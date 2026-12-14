@@ -3,12 +3,7 @@ use super::*;
 fn analyze(source: &str) -> Result<(), AnalysisError> {
     let tokens = crate::lex(source).unwrap();
     let program = crate::parse(tokens, source).unwrap();
-    let function = program
-        .functions
-        .into_iter()
-        .next()
-        .expect("parser always emits one function");
-    super::analyze(&function.body, source)
+    super::analyze(&program, source)
 }
 
 #[test]
@@ -334,4 +329,65 @@ int main() {
         ),
         "expected a continue-outside-loop error"
     );
+}
+
+#[test]
+fn calling_a_defined_function_passes() {
+    let source = "
+int three() {
+    return 3;
+}
+int main() {
+    int x = three();
+    return x;
+}";
+    assert_eq!(analyze(source), Ok(()));
+}
+
+// function names are collected before any body is checked
+// so order is free due to how its implemented
+// this may diverge from historical C implementations though
+// todo : check on this
+#[test]
+fn calling_a_function_defined_later_passes() {
+    let source = "
+int main() {
+    return three();
+}
+int three() {
+    return 3;
+}";
+    assert_eq!(analyze(source), Ok(()));
+}
+
+#[test]
+fn calling_an_undefined_function_is_flagged() {
+    let source = "
+int main() {
+    three();
+}";
+    let error = analyze(source).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            AnalysisError::UndefinedFunction { span, name, .. }
+                if name == "three" && span.offset() == 18 && span.len() == 5
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn each_function_gets_its_own_scope() {
+    // the same local name in two functions is not a duplicate declaration
+    let source = "
+int three() {
+    int x;
+    return x;
+}
+int main() {
+    int x;
+    return x;
+}";
+    assert_eq!(analyze(source), Ok(()));
 }

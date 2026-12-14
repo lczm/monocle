@@ -3,19 +3,31 @@ use std::collections::HashSet;
 use miette::NamedSource;
 
 use crate::{
+    Program,
     errors::AnalysisError,
     parser::{Block, Expr, Identifier, Statement},
 };
 
 // name resolution check over AST
-pub(crate) fn analyze(statements: &[Statement], source: &str) -> Result<(), AnalysisError> {
-    // pass scope stack through
-    // statements can push and pop scopes along the way like blocks
-    // the last scope is the current scope
-    let mut scopes: Vec<HashSet<String>> = vec![HashSet::new()];
-    for statement in statements {
-        check_stmt(statement, &mut scopes, source, 0)?;
+pub(crate) fn analyze(program: &Program, source: &str) -> Result<(), AnalysisError> {
+    // get all the function names in the program
+    let functions: HashSet<&str> = program
+        .functions
+        .iter()
+        .map(|f| f.name.name.as_str())
+        .collect();
+
+    for function in &program.functions {
+        // each function gets their own scope
+        let mut scopes: Vec<HashSet<String>> = vec![HashSet::new()];
+        // pass scope stack through
+        // statements can push and pop scopes along the way like blocks
+        // the last scope is the current scope
+        for statement in &function.body {
+            check_stmt(statement, &mut scopes, &functions, source, 0)?
+        }
     }
+
     Ok(())
 }
 
@@ -23,33 +35,36 @@ pub(crate) fn analyze(statements: &[Statement], source: &str) -> Result<(), Anal
 fn check_stmt(
     statement: &Statement,
     scopes: &mut Vec<HashSet<String>>,
+    functions: &HashSet<&str>,
     source: &str,
     loop_depth: usize,
 ) -> Result<(), AnalysisError> {
     match statement {
-        Statement::Expr(expr) | Statement::Return(expr) => check_expr(expr, scopes, source),
+        Statement::Expr(expr) | Statement::Return(expr) => {
+            check_expr(expr, scopes, functions, source)
+        }
         Statement::Decl(identifier) => declare(identifier, scopes, source),
         Statement::DeclAssignment(identifier, value) => {
             // declare then check the expression that is initialized
             declare(identifier, scopes, source)?;
-            check_expr(value, scopes, source)
+            check_expr(value, scopes, functions, source)
         }
         Statement::If {
             condition,
             then,
             else_stmt,
         } => {
-            check_expr(condition, scopes, source)?;
-            check_stmt(then, scopes, source, loop_depth)?;
+            check_expr(condition, scopes, functions, source)?;
+            check_stmt(then, scopes, functions, source, loop_depth)?;
             // only if there is an else statement then check
             if let Some(else_stmt) = else_stmt {
-                check_stmt(else_stmt, scopes, source, loop_depth)?;
+                check_stmt(else_stmt, scopes, functions, source, loop_depth)?;
             }
             Ok(())
         }
         Statement::While { condition, body } => {
-            check_expr(condition, scopes, source)?;
-            check_stmt(body, scopes, source, loop_depth + 1)
+            check_expr(condition, scopes, functions, source)?;
+            check_stmt(body, scopes, functions, source, loop_depth + 1)
         }
         Statement::For {
             init,
@@ -58,15 +73,15 @@ fn check_stmt(
             body,
         } => {
             if let Some(init) = init {
-                check_stmt(init, scopes, source, loop_depth)?;
+                check_stmt(init, scopes, functions, source, loop_depth)?;
             }
             if let Some(condition) = condition {
-                check_expr(condition, scopes, source)?;
+                check_expr(condition, scopes, functions, source)?;
             }
             if let Some(update) = update {
-                check_expr(update, scopes, source)?;
+                check_expr(update, scopes, functions, source)?;
             }
-            check_stmt(body, scopes, source, loop_depth + 1)
+            check_stmt(body, scopes, functions, source, loop_depth + 1)
         }
         // only a loop can jump; a block does not reset the depth
         Statement::Break | Statement::Continue => {
@@ -86,7 +101,7 @@ fn check_stmt(
             // the pop must run even when a statement inside fails
             let result = statements
                 .iter()
-                .try_for_each(|stmt| check_stmt(stmt, scopes, source, loop_depth));
+                .try_for_each(|stmt| check_stmt(stmt, scopes, functions, source, loop_depth));
             scopes.pop();
             result
         }
@@ -112,21 +127,37 @@ fn check_identifier(
     })
 }
 
-fn check_expr(expr: &Expr, scopes: &[HashSet<String>], source: &str) -> Result<(), AnalysisError> {
+fn check_expr(
+    expr: &Expr,
+    scopes: &[HashSet<String>],
+    functions: &HashSet<&str>,
+    source: &str,
+) -> Result<(), AnalysisError> {
     match expr {
-        Expr::Unary { op: _, operand } => check_expr(operand, scopes, source),
+        Expr::Unary { op: _, operand } => check_expr(operand, scopes, functions, source),
         Expr::Binary { op: _, lhs, rhs } => {
-            check_expr(lhs, scopes, source)?;
-            check_expr(rhs, scopes, source)
+            check_expr(lhs, scopes, functions, source)?;
+            check_expr(rhs, scopes, functions, source)
         }
         Expr::Variable(ident) => check_identifier(ident, scopes, source),
         Expr::Integer(_) => Ok(()),
         Expr::Assign(identifier, value) => {
             // same check as the statement form: writing needs the name declared
             check_identifier(identifier, scopes, source)?;
-            check_expr(value, scopes, source)
+            check_expr(value, scopes, functions, source)
         }
-        Expr::Call(_, _) => todo!(),
+        Expr::Call(callee, arguments) => {
+            if !functions.contains(callee.name.as_str()) {
+                return Err(AnalysisError::UndefinedFunction {
+                    src: NamedSource::new("input", source.to_string()),
+                    span: callee.span,
+                    name: callee.name.clone(),
+                });
+            }
+            arguments
+                .iter()
+                .try_for_each(|argument| check_expr(argument, scopes, functions, source))
+        }
     }
 }
 

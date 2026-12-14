@@ -94,9 +94,7 @@ fn run_program(file: &Path) -> miette::Result<()> {
     let source = read_source(Some(file))?;
     let tokens = monocle::lex(&source)?;
     let program = monocle::parse(tokens, &source)?;
-    for function in &program.functions {
-        monocle::analyze(&function.body, &source)?;
-    }
+    monocle::analyze(&program, &source);
     let assembly = monocle::codegen(program)?;
 
     // write it out to a file and link it separately

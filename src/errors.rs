@@ -52,6 +52,19 @@ pub enum AnalysisError {
         name: String,
     },
 
+    #[error("undefined function `{name}`")]
+    #[diagnostic(
+        code(monocle::undefined_function),
+        help("Declare the function before using it")
+    )]
+    UndefinedFunction {
+        #[source_code]
+        src: NamedSource<String>,
+        #[label("This function has not been declared")]
+        span: SourceSpan,
+        name: String,
+    },
+
     #[error("duplicate declaration of `{name}`")]
     #[diagnostic(
         code(monocle::duplicate_declaration),
