@@ -126,6 +126,7 @@ fn check_expr(expr: &Expr, scopes: &[HashSet<String>], source: &str) -> Result<(
             check_identifier(identifier, scopes, source)?;
             check_expr(value, scopes, source)
         }
+        Expr::Call(_, _) => todo!(),
     }
 }
 

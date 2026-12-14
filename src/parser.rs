@@ -38,6 +38,7 @@ pub enum Expr {
     // "x = expr", an assignment is an expression like in C, so it can
     // appear anywhere an expression can, e.g. a for-loop update
     Assign(Identifier, Box<Expr>),
+    Call(Identifier, Vec<Expr>),
 }
 
 #[derive(Debug, PartialEq)]
@@ -480,7 +481,18 @@ impl<'a> Parser<'a> {
             Some(TokenKind::Identifier(name)) => {
                 let span = self.iter.peek().unwrap().span;
                 self.iter.next();
-                Ok(Expr::Variable(Identifier { name, span }))
+                // identifier() or identifier
+                match self.peek() {
+                    Some(TokenKind::LParen) => {
+                        self.iter.next();
+                        // todo : for now, lets just assume no args and consume it
+                        let args = Vec::new();
+                        self.expect(TokenKind::RParen, "')'")?;
+                        Ok(Expr::Call(Identifier { name, span }, args))
+                    }
+                    // not a call
+                    _ => Ok(Expr::Variable(Identifier { name, span })),
+                }
             }
             Some(TokenKind::LParen) => {
                 self.iter.next();

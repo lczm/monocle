@@ -886,3 +886,28 @@ int main() {
         ]
     );
 }
+
+#[test]
+fn parse_empty_call() {
+    let source = "
+int three() {
+    return 3;
+}
+int main() {
+    three();
+}";
+    let program = parse_program(source).unwrap();
+    assert_eq!(
+        program.functions,
+        vec![
+            Function {
+                name: identifier("three"),
+                body: vec![Statement::Return(Expr::Integer(3))]
+            },
+            Function {
+                name: identifier("main"),
+                body: vec![Statement::Expr(Expr::Call(identifier("three"), Vec::new()))]
+            }
+        ]
+    );
+}
