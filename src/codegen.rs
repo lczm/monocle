@@ -107,6 +107,8 @@ pub fn codegen(program: Program) -> Result<String, CodegenError> {
     // local labels are file-scoped, so number them across every function
     let mut next_label = 0_u32;
 
+    emit_line(&mut assembly, ".text");
+
     for function in program.functions {
         emit_function(function, &mut assembly, &mut next_label)?;
     }
@@ -126,7 +128,7 @@ fn emit_function(
     let name = name.name;
     let end_label = format!(".L{name}_end");
 
-    emit_headers(assembly, &name);
+    emit_function_header(assembly, &name);
 
     let empty = statements.is_empty();
     let body = Block { statements };
@@ -186,8 +188,7 @@ fn emit_frame_pointer(assembly: &mut String) {
     emit_line(assembly, "mv s0, sp");
 }
 
-fn emit_headers(assembly: &mut String, name: &str) {
-    emit_line(assembly, ".text");
+fn emit_function_header(assembly: &mut String, name: &str) {
     emit_line(assembly, &format!(".globl {name}"));
     emit_label(assembly, name);
 }
