@@ -1437,3 +1437,65 @@ main:
 "#;
     asm_eq(compile(source), expected);
 }
+
+#[test]
+fn multi_arg_function_call() {
+    let source = "
+int add(int a, int b) {
+    return a + b;
+}
+
+int main() {
+    return add(10, 20);
+}";
+    let expected = r#"
+	.text
+	.globl add
+add:
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
+	mv s0, sp
+	sd a0, 0(s0)
+	sd a1, 8(s0)
+	ld a0, 0(s0)
+	addi sp, sp, -16
+	sd a0, 0(sp)
+	ld a0, 8(s0)
+	ld t0, 0(sp)
+	addi sp, sp, 16
+	add a0, t0, a0
+	j .Ladd_end
+.Ladd_end:
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
+	ret
+
+	.globl main
+main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
+	li a0, 10
+	addi sp, sp, -16
+	sd a0, 0(sp)
+	li a0, 20
+	addi sp, sp, -16
+	sd a0, 0(sp)
+	ld a1, 0(sp)
+	addi sp, sp, 16
+	ld a0, 0(sp)
+	addi sp, sp, 16
+	call add
+	j .Lmain_end
+.Lmain_end:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
+	ret
+
+"#;
+    asm_eq(compile(source), expected);
+}

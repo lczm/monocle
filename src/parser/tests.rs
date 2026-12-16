@@ -934,3 +934,30 @@ int add(int a, int b) {
         }]
     );
 }
+
+#[test]
+fn parse_call_with_arguments() {
+    let source = "
+int main() {
+    return add(1, 2 + 3);
+}";
+    let program = parse_program(source).unwrap();
+    assert_eq!(
+        program.functions,
+        vec![Function {
+            name: identifier("main"),
+            params: Vec::new(),
+            body: vec![Statement::Return(Expr::Call(
+                identifier("add"),
+                vec![
+                    Expr::Integer(1),
+                    Expr::Binary {
+                        op: BinaryOp::Add,
+                        lhs: Box::new(Expr::Integer(2)),
+                        rhs: Box::new(Expr::Integer(3)),
+                    },
+                ],
+            ))]
+        }]
+    );
+}
