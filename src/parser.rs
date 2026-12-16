@@ -513,8 +513,17 @@ impl<'a> Parser<'a> {
                 match self.peek() {
                     Some(TokenKind::LParen) => {
                         self.iter.next();
-                        // todo : for now, lets just assume no args and consume it
-                        let args = Vec::new();
+                        let mut args = Vec::new();
+                        if self.peek() != Some(TokenKind::RParen) {
+                            loop {
+                                args.push(self.parse_expr()?);
+                                if self.peek() == Some(TokenKind::Comma) {
+                                    self.iter.next();
+                                } else {
+                                    break;
+                                }
+                            }
+                        }
                         self.expect(TokenKind::RParen, "')'")?;
                         Ok(Expr::Call(Identifier { name, span }, args))
                     }

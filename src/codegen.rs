@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use crate::{BinaryOp, Block, Expr, Function, Program, Statement, UnaryOp, errors::CodegenError};
+use crate::{
+    BinaryOp, Block, Expr, Function, Identifier, Program, Statement, UnaryOp, errors::CodegenError,
+};
 
 struct Frame {
     slots: Vec<(String, i32)>,
@@ -12,9 +14,14 @@ struct LoopTarget {
     continue_to: String,
 }
 
-fn build_frame(body: &Block) -> Frame {
+fn build_frame(params: &[Identifier], body: &Block) -> Frame {
     let mut slots = Vec::new();
     let mut next_offset = 0;
+    // put all the params into the frame local slots
+    for param in params {
+        slots.push((param.name.clone(), next_offset));
+        next_offset += 8;
+    }
     collect_slots(&body.statements, &mut slots, &mut next_offset);
 
     Frame {
@@ -134,7 +141,7 @@ fn emit_function(
     let empty = statements.is_empty();
     let body = Block { statements };
 
-    let frame = build_frame(&body);
+    let frame = build_frame(&params, &body);
 
     // store the return address and frame pointer on the stack
     let total_size = frame.size + 16;
@@ -148,6 +155,13 @@ fn emit_function(
     // scope stack that pushes and pops, add a global scope
     let mut scopes: Vec<HashMap<String, i32>> = Vec::new();
     scopes.push(HashMap::new());
+
+    assert!(params.len() <= 8, "only up to 8 parameters for now");
+    let mut slot_index = 0;
+    for i in 0..params.len() {
+        let offset = declare_slot(&frame, &mut slot_index, &mut scopes)?;
+        emit_line(assembly, &format!("sd a{i}, {offset}(s0)"));
+    }
 
     // the walk consumes the pre-pass slots in the same DFS order
     let mut slot_index = 0;
@@ -511,7 +525,21 @@ fn emit_expr(
             }
             Ok(())
         }
-        Expr::Call(callee, _arguments) => {
+        Expr::Call(callee, arguments) => {
+            assert!(arguments.len() <= 8, "only up to 8 arguments for now");
+
+            // put it onto the stack, reverse it so its in the right order
+            // evaluates left to right
+            for argument in arguments {
+                emit_expr(argument, assembly, next_label, scopes)?;
+                emit_line(assembly, "addi sp, sp, -16");
+                emit_line(assembly, "sd a0, 0(sp)");
+            }
+            for i in (0..arguments.len()).rev() {
+                emit_line(assembly, &format!("ld a{i}, 0(sp)"));
+                emit_line(assembly, "addi sp, sp, 16");
+            }
+
             emit_line(assembly, &format!("call {}", callee.name));
             Ok(())
         }
