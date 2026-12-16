@@ -124,6 +124,7 @@ fn emit_function(
     let Function {
         name,
         body: statements,
+        params,
     } = function;
     let name = name.name;
     let end_label = format!(".L{name}_end");

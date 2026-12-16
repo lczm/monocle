@@ -18,6 +18,7 @@ fn program(statements: Vec<Statement>) -> crate::Program {
                 name: "main".into(),
                 span: (0..0).into(),
             },
+            params: Vec::new(),
             body: statements,
         }],
     }
@@ -46,7 +47,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(codegen(program(vec![])).unwrap(), expected);
 }
@@ -68,7 +69,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#
         );
         asm_eq(
@@ -95,7 +96,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile_body("-42;"), expected);
 }
@@ -122,7 +123,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile_body("-(1 + 2);"), expected);
 }
@@ -156,7 +157,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#
         );
         assert_eq!(
@@ -197,7 +198,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#
         );
         assert_eq!(
@@ -235,7 +236,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile_body("10 - (6 - 2);"), expected);
 }
@@ -262,7 +263,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -291,7 +292,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -313,7 +314,7 @@ f:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile("int f() { return 1; }"), expected);
 }
@@ -335,7 +336,7 @@ f:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 	.globl main
 main:
 	addi sp, sp, -16
@@ -349,7 +350,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(
         compile("int f() { return 1; } int main() { return 2; }"),
@@ -394,7 +395,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -421,7 +422,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile_body("1 && 2;"), expected);
 }
@@ -448,7 +449,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile_body("1 || 0;"), expected);
 }
@@ -481,7 +482,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile_body("0 && (1 + 2);"), expected);
 }
@@ -515,7 +516,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile_body("1 && 0 || 1;"), expected);
 }
@@ -538,7 +539,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -563,7 +564,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 
@@ -586,7 +587,7 @@ main:
 	ld ra, 40(sp)
 	addi sp, sp, 48
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -622,7 +623,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -656,7 +657,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -692,7 +693,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -743,7 +744,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -779,7 +780,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 
@@ -810,7 +811,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 
@@ -844,7 +845,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -873,7 +874,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -909,7 +910,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -944,7 +945,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1001,7 +1002,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1075,7 +1076,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1117,7 +1118,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1149,7 +1150,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1198,7 +1199,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1259,7 +1260,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1321,7 +1322,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1347,7 +1348,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(
         compile(
@@ -1379,7 +1380,7 @@ main:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 "#;
     asm_eq(
         compile(
@@ -1416,7 +1417,7 @@ three:
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
-	
+
 	.globl main
 main:
 	addi sp, sp, -32
@@ -1432,7 +1433,7 @@ main:
 	ld ra, 24(sp)
 	addi sp, sp, 32
 	ret
-	
+
 "#;
     asm_eq(compile(source), expected);
 }

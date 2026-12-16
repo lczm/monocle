@@ -90,6 +90,7 @@ pub struct Program {
 pub struct Function {
     pub name: Identifier,
     pub body: Vec<Statement>,
+    pub params: Vec<Identifier>,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -161,6 +162,32 @@ impl<'a> Parser<'a> {
             _ => return Err(self.expected_error("a function name")),
         };
         self.expect(TokenKind::LParen, "'('")?;
+
+        // parse identifiers for function parameters
+        let mut parameters = Vec::new();
+        // if there are parameters to parse, otherwise just consume it
+        if self.peek() != Some(TokenKind::RParen) {
+            loop {
+                // todo : update this for when we have proper types
+                self.expect(TokenKind::Int, "'int'")?;
+                let parameter = match self.peek() {
+                    Some(TokenKind::Identifier(name)) => {
+                        let span = self.iter.peek().unwrap().span;
+                        self.iter.next();
+                        Identifier { name, span }
+                    }
+                    _ => return Err(self.expected_error("a parameter identifier")),
+                };
+                parameters.push(parameter);
+
+                // there is more parameters, consume comma and restart
+                if self.peek() == Some(TokenKind::Comma) {
+                    self.iter.next();
+                } else {
+                    break;
+                }
+            }
+        }
         self.expect(TokenKind::RParen, "')'")?;
         self.expect(TokenKind::LBrace, "'{'")?;
 
@@ -175,6 +202,7 @@ impl<'a> Parser<'a> {
         Ok(Function {
             name,
             body: statements,
+            params: parameters,
         })
     }
 

@@ -408,7 +408,7 @@ fn reject_malformed_input_with_expected_token_and_span() {
         // a program must start with the one supported function form
         ("intmain() {}", "'int'", 0..7),
         ("int () {}", "a function name", 4..5),
-        ("int main(1) {}", "')'", 9..10),
+        ("int main(1) {}", "'int'", 9..10),
         ("int main() { 1 }", "';'", 15..16),
         ("int main() {} 1", "'int'", 14..15),
         ("int main() { int; }", "an identifier after 'int'", 16..17),
@@ -902,12 +902,35 @@ int main() {
         vec![
             Function {
                 name: identifier("three"),
+                params: Vec::new(),
                 body: vec![Statement::Return(Expr::Integer(3))]
             },
             Function {
                 name: identifier("main"),
+                params: Vec::new(),
                 body: vec![Statement::Expr(Expr::Call(identifier("three"), Vec::new()))]
             }
         ]
+    );
+}
+
+#[test]
+fn parse_function_parameters() {
+    let source = "
+int add(int a, int b) {
+    return a + b;
+}";
+    let program = parse_program(source).unwrap();
+    assert_eq!(
+        program.functions,
+        vec![Function {
+            name: identifier("add"),
+            params: vec![identifier("a"), identifier("b")],
+            body: vec![Statement::Return(Expr::Binary {
+                op: BinaryOp::Add,
+                lhs: Box::new(Expr::Variable(identifier("a"))),
+                rhs: Box::new(Expr::Variable(identifier("b"))),
+            })]
+        }]
     );
 }
