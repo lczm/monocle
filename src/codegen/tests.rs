@@ -37,8 +37,16 @@ fn empty_program_returns_zero() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 0
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(codegen(program(vec![])).unwrap(), expected);
 }
@@ -51,8 +59,16 @@ fn integer_literals_use_the_full_i64_range() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, {value}
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#
         );
         asm_eq(
@@ -69,9 +85,17 @@ fn unary_plus_and_minus() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 42
 	neg a0, a0
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile_body("-42;"), expected);
 }
@@ -82,6 +106,10 @@ fn unary_minus_applies_to_compound_operands() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 1
 	addi sp, sp, -16
 	sd a0, 0(sp)
@@ -90,7 +118,11 @@ main:
 	addi sp, sp, 16
 	add a0, t0, a0
 	neg a0, a0
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile_body("-(1 + 2);"), expected);
 }
@@ -109,6 +141,10 @@ fn binary_operators_keep_left_and_right_operands_in_order() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 20
 	addi sp, sp, -16
 	sd a0, 0(sp)
@@ -116,7 +152,11 @@ main:
 	ld t0, 0(sp)
 	addi sp, sp, 16
 	{instruction} a0, t0, a0
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#
         );
         assert_eq!(
@@ -142,6 +182,10 @@ fn comparison_operators_emit_set_instructions() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 20
 	addi sp, sp, -16
 	sd a0, 0(sp)
@@ -149,7 +193,11 @@ main:
 	ld t0, 0(sp)
 	addi sp, sp, 16
 	{instructions}
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#
         );
         assert_eq!(
@@ -166,6 +214,10 @@ fn nested_expression_preserves_outer_left_operand() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 10
 	addi sp, sp, -16
 	sd a0, 0(sp)
@@ -179,7 +231,11 @@ main:
 	ld t0, 0(sp)
 	addi sp, sp, 16
 	sub a0, t0, a0
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile_body("10 - (6 - 2);"), expected);
 }
@@ -196,9 +252,17 @@ int main() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 42
 	li a0, 7
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -215,11 +279,19 @@ int main() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 42
 	j .Lmain_end
 	li a0, 7
 .Lmain_end:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -230,10 +302,18 @@ fn function_name_drives_symbol_and_return_label() {
 	.text
 	.globl f
 f:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 1
 	j .Lf_end
 .Lf_end:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile("int f() { return 1; }"), expected);
 }
@@ -244,17 +324,33 @@ fn emits_every_function_in_the_program() {
 	.text
 	.globl f
 f:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 1
 	j .Lf_end
 .Lf_end:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 2
 	j .Lmain_end
 .Lmain_end:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(
         compile("int f() { return 1; } int main() { return 2; }"),
@@ -281,6 +377,10 @@ int main() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 7
 	li a0, 2
 	addi sp, sp, -16
@@ -291,7 +391,11 @@ main:
 	mul a0, t0, a0
 	j .Lmain_end
 .Lmain_end:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -302,6 +406,10 @@ fn logical_and_emits_short_circuit_jump() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 1
 	beqz a0, .Lfalse0
 	li a0, 2
@@ -310,7 +418,11 @@ main:
 .Lfalse0:
 	li a0, 0
 .Ldone0:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile_body("1 && 2;"), expected);
 }
@@ -321,6 +433,10 @@ fn logical_or_emits_short_circuit_jump() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 1
 	bnez a0, .Ltrue0
 	li a0, 0
@@ -329,7 +445,11 @@ main:
 .Ltrue0:
 	li a0, 1
 .Ldone0:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile_body("1 || 0;"), expected);
 }
@@ -340,6 +460,10 @@ fn short_circuit_places_the_branch_before_the_rhs() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 0
 	beqz a0, .Lfalse0
 	li a0, 1
@@ -354,7 +478,11 @@ main:
 .Lfalse0:
 	li a0, 0
 .Ldone0:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile_body("0 && (1 + 2);"), expected);
 }
@@ -365,6 +493,10 @@ fn chained_logical_operators_number_their_labels() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 1
 	beqz a0, .Lfalse0
 	li a0, 0
@@ -380,7 +512,11 @@ main:
 .Ltrue1:
 	li a0, 1
 .Ldone1:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile_body("1 && 0 || 1;"), expected);
 }
@@ -395,10 +531,15 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -415,10 +556,15 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 
@@ -433,10 +579,15 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -32
+	addi sp, sp, -48
+	sd ra, 40(sp)
+	sd s0, 32(sp)
 	mv s0, sp
-	addi sp, sp, 32
+	ld s0, 32(sp)
+	ld ra, 40(sp)
+	addi sp, sp, 48
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -453,7 +604,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 2
 	addi sp, sp, -16
@@ -466,8 +619,11 @@ main:
 	ld a0, 0(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -483,7 +639,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 .Lcond0:
 	li a0, 0
@@ -495,8 +653,11 @@ main:
 	li a0, 0
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -512,7 +673,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 0
 	beqz a0, .Lelse0
@@ -526,8 +689,11 @@ main:
 	li a0, 0
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -543,7 +709,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 0
 	sd a0, 0(s0)
@@ -572,8 +740,11 @@ main:
 	li a0, 0
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -594,7 +765,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 1
 	sd a0, 0(s0)
@@ -603,8 +776,11 @@ main:
 	ld a0, 0(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 
@@ -620,7 +796,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 1
 	sd a0, 0(s0)
@@ -629,8 +807,11 @@ main:
 	ld a0, 8(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 
@@ -649,7 +830,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 1
 	sd a0, 0(s0)
@@ -658,8 +841,11 @@ main:
 	ld a0, 8(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -676,14 +862,19 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 1
 	li a0, 2
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -700,7 +891,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 2
 	addi sp, sp, -16
@@ -713,8 +906,11 @@ main:
 	ld a0, 0(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -730,7 +926,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 2
 	addi sp, sp, -16
@@ -743,8 +941,11 @@ main:
 	ld a0, 0(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -780,7 +981,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 1
 	sd a0, 0(s0)
@@ -795,8 +998,11 @@ main:
 	add a0, t0, a0
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -850,7 +1056,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 0
 	beqz a0, .Lelse0
@@ -864,8 +1072,11 @@ main:
 	ld a0, 0(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -882,7 +1093,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 1
 	sd a0, 0(s0)
@@ -901,8 +1114,11 @@ main:
 	ld a0, 0(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -918,6 +1134,10 @@ int main() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 	li a0, 1
 	beqz a0, .Lend0
 	li a0, 40
@@ -926,7 +1146,11 @@ main:
 	li a0, 0
 	j .Lmain_end
 .Lmain_end:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -943,7 +1167,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 0
 	sd a0, 0(s0)
@@ -969,8 +1195,11 @@ main:
 	ld a0, 0(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -989,7 +1218,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 0
 	sd a0, 0(s0)
@@ -1025,8 +1256,11 @@ main:
 	ld a0, 0(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1045,7 +1279,9 @@ int main() {
 	.text
 	.globl main
 main:
-	addi sp, sp, -16
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
 	mv s0, sp
 	li a0, 0
 	sd a0, 0(s0)
@@ -1082,8 +1318,11 @@ main:
 	ld a0, 0(s0)
 	j .Lmain_end
 .Lmain_end:
-	addi sp, sp, 16
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
 	ret
+	
 "#;
     asm_eq(compile(source), expected);
 }
@@ -1094,6 +1333,10 @@ fn while_break_and_continue_jump_to_the_loop_labels() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 .Lcond0:
 	li a0, 1
 	beqz a0, .Lend0
@@ -1101,7 +1344,11 @@ main:
 	j .Lcond0
 	j .Lcond0
 .Lend0:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(
         compile(
@@ -1120,12 +1367,20 @@ fn for_continue_jumps_to_the_update_step() {
 	.text
 	.globl main
 main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
 .Lcond0:
 	j .Lstep0
 .Lstep0:
 	j .Lcond0
 .Lend0:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
 	ret
+	
 "#;
     asm_eq(
         compile(
@@ -1136,4 +1391,50 @@ int main() {
         ),
         expected,
     );
+}
+
+#[test]
+fn zero_arg_function_call() {
+    let source = "
+int three() { return 3; }
+
+int main() {
+    int x = three();
+    return x;
+}";
+    let expected = r#"
+	.text
+	.globl three
+three:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
+	li a0, 3
+	j .Lthree_end
+.Lthree_end:
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
+	ret
+	
+	.text
+	.globl main
+main:
+	addi sp, sp, -32
+	sd ra, 24(sp)
+	sd s0, 16(sp)
+	mv s0, sp
+	call three
+	sd a0, 0(s0)
+	ld a0, 0(s0)
+	j .Lmain_end
+.Lmain_end:
+	ld s0, 16(sp)
+	ld ra, 24(sp)
+	addi sp, sp, 32
+	ret
+	
+"#;
+    asm_eq(compile(source), expected);
 }
