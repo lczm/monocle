@@ -132,11 +132,13 @@ fn emit_function(
     let body = Block { statements };
 
     let frame = build_frame(&body);
-    let has_frame = frame.size > 0;
-    if has_frame {
-        reserve_stack(assembly, frame.size);
-        emit_frame_pointer(assembly);
-    }
+
+    // store the return address and frame pointer on the stack
+    let total_size = frame.size + 16;
+    reserve_stack(assembly, total_size);
+    emit_line(assembly, &format!("sd ra, {}(sp)", total_size - 8));
+    emit_line(assembly, &format!("sd s0, {}(sp)", total_size - 16));
+    emit_frame_pointer(assembly);
 
     let mut has_return = false;
 
@@ -168,11 +170,15 @@ fn emit_function(
         emit_label(assembly, &end_label);
     }
 
-    // give the frame back on both the fallthrough and the return-jump path
-    if has_frame {
-        release_stack(assembly, frame.size);
-    }
+    // restore the return address and frame pointer when exiting the function
+    emit_line(assembly, &format!("ld s0, {}(sp)", total_size - 16));
+    emit_line(assembly, &format!("ld ra, {}(sp)", total_size - 8));
+    release_stack(assembly, total_size);
+
     emit_line(assembly, "ret");
+
+    // line break per function for my own sanity
+    emit_line(assembly, "");
     Ok(())
 }
 
@@ -505,7 +511,10 @@ fn emit_expr(
             }
             Ok(())
         }
-        Expr::Call(_, _) => Ok(()),
+        Expr::Call(callee, _arguments) => {
+            emit_line(assembly, &format!("call {}", callee.name));
+            Ok(())
+        }
     }
 }
 
