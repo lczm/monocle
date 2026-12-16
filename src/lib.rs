@@ -19,6 +19,7 @@ pub fn parse(tokens: Vec<Token>, source: &str) -> Result<Program, AppError> {
         .map_err(|e| AppError::from(Box::new(e)))
 }
 
+#[allow(clippy::result_large_err)]
 pub fn analyze(program: &Program, source: &str) -> Result<(), AnalysisError> {
     analysis::analyze(program, source)
 }
