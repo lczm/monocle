@@ -78,6 +78,19 @@ pub enum AnalysisError {
         name: String,
     },
 
+    #[error("duplicate definition of function `{name}`")]
+    #[diagnostic(
+        code(monocle::duplicate_function),
+        help("Each function may only be defined once")
+    )]
+    DuplicateFunction {
+        #[source_code]
+        src: NamedSource<String>,
+        #[label("Function `{name}` is already defined")]
+        span: SourceSpan,
+        name: String,
+    },
+
     #[error("`{keyword}` used outside a loop")]
     #[diagnostic(
         code(monocle::loop_control_outside_loop),

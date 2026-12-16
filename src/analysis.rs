@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use miette::NamedSource;
 
@@ -10,12 +10,20 @@ use crate::{
 
 // name resolution check over AST
 pub(crate) fn analyze(program: &Program, source: &str) -> Result<(), AnalysisError> {
-    // get all the function names in the program
-    let functions: HashSet<&str> = program
-        .functions
-        .iter()
-        .map(|f| f.name.name.as_str())
-        .collect();
+    // function name to arity
+    let mut functions: HashMap<&str, usize> = HashMap::new();
+    for function in &program.functions {
+        if functions
+            .insert(function.name.name.as_str(), function.params.len())
+            .is_some()
+        {
+            return Err(AnalysisError::DuplicateFunction {
+                src: NamedSource::new("input", source.to_string()),
+                span: function.name.span,
+                name: function.name.name.clone(),
+            });
+        }
+    }
 
     for function in &program.functions {
         // each function gets their own scope
@@ -35,7 +43,7 @@ pub(crate) fn analyze(program: &Program, source: &str) -> Result<(), AnalysisErr
 fn check_stmt(
     statement: &Statement,
     scopes: &mut Vec<HashSet<String>>,
-    functions: &HashSet<&str>,
+    functions: &HashMap<&str, usize>,
     source: &str,
     loop_depth: usize,
 ) -> Result<(), AnalysisError> {
@@ -130,7 +138,7 @@ fn check_identifier(
 fn check_expr(
     expr: &Expr,
     scopes: &[HashSet<String>],
-    functions: &HashSet<&str>,
+    functions: &HashMap<&str, usize>,
     source: &str,
 ) -> Result<(), AnalysisError> {
     match expr {
@@ -147,7 +155,7 @@ fn check_expr(
             check_expr(value, scopes, functions, source)
         }
         Expr::Call(callee, arguments) => {
-            if !functions.contains(callee.name.as_str()) {
+            if !functions.contains_key(callee.name.as_str()) {
                 return Err(AnalysisError::UndefinedFunction {
                     src: NamedSource::new("input", source.to_string()),
                     span: callee.span,
