@@ -505,7 +505,7 @@ fn emit_expr(
             }
             Ok(())
         }
-        Expr::Call(_, _) => todo!(),
+        Expr::Call(_, _) => Ok(()),
     }
 }
 
