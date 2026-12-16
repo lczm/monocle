@@ -336,7 +336,6 @@ f:
 	addi sp, sp, 16
 	ret
 	
-	.text
 	.globl main
 main:
 	addi sp, sp, -16
@@ -1418,7 +1417,6 @@ three:
 	addi sp, sp, 16
 	ret
 	
-	.text
 	.globl main
 main:
 	addi sp, sp, -32
