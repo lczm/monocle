@@ -391,3 +391,27 @@ int main() {
 }";
     assert_eq!(analyze(source), Ok(()));
 }
+
+#[test]
+fn function_parameter_calling_with_wrong_arity_is_error() {
+    let source = "
+int add(int a, int b) {
+    return a + b;
+}
+int main() {
+    return add();
+}";
+    let error = analyze(source).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            AnalysisError::ArityMismatch {
+                name,
+                expected: 2,
+                actual: 0,
+                ..
+            } if name == "add"
+        ),
+        "{error:?}"
+    );
+}

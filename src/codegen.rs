@@ -181,7 +181,7 @@ fn emit_function(
     emit_line(assembly, "ret");
 
     // line break per function for my own sanity
-    emit_line(assembly, "");
+    assembly.push('\n');
     Ok(())
 }
 

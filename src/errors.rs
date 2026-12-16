@@ -91,6 +91,21 @@ pub enum AnalysisError {
         name: String,
     },
 
+    #[error("function `{name}` expects {expected} arguments, got {actual}")]
+    #[diagnostic(
+        code(monocle::arity_mismatch),
+        help("Pass the exact number of arguments the function expects")
+    )]
+    ArityMismatch {
+        #[source_code]
+        src: NamedSource<String>,
+        #[label("Expected {expected} arguments, found {actual}")]
+        span: SourceSpan,
+        name: String,
+        expected: usize,
+        actual: usize,
+    },
+
     #[error("`{keyword}` used outside a loop")]
     #[diagnostic(
         code(monocle::loop_control_outside_loop),

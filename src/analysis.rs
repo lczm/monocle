@@ -28,6 +28,11 @@ pub(crate) fn analyze(program: &Program, source: &str) -> Result<(), AnalysisErr
     for function in &program.functions {
         // each function gets their own scope
         let mut scopes: Vec<HashSet<String>> = vec![HashSet::new()];
+
+        for param in &function.params {
+            declare(param, &mut scopes, source)?;
+        }
+
         // pass scope stack through
         // statements can push and pop scopes along the way like blocks
         // the last scope is the current scope
@@ -155,13 +160,23 @@ fn check_expr(
             check_expr(value, scopes, functions, source)
         }
         Expr::Call(callee, arguments) => {
-            if !functions.contains_key(callee.name.as_str()) {
+            let Some(&function_arity) = functions.get(callee.name.as_str()) else {
                 return Err(AnalysisError::UndefinedFunction {
                     src: NamedSource::new("input", source.to_string()),
                     span: callee.span,
                     name: callee.name.clone(),
                 });
+            };
+            if function_arity != arguments.len() {
+                return Err(AnalysisError::ArityMismatch {
+                    src: NamedSource::new("input", source.to_string()),
+                    span: callee.span,
+                    name: callee.name.clone(),
+                    expected: function_arity,
+                    actual: arguments.len(),
+                });
             }
+
             arguments
                 .iter()
                 .try_for_each(|argument| check_expr(argument, scopes, functions, source))
