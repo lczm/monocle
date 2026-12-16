@@ -183,8 +183,6 @@ fn emit_function(
 }
 
 fn emit_frame_pointer(assembly: &mut String) {
-    // todo: s0 is callee-saved, so once functions can call each other
-    // it must be saved and restored in the prologue and epilogue
     emit_line(assembly, "mv s0, sp");
 }
 
