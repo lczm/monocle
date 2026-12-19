@@ -333,7 +333,7 @@ fn parse_declarations() {
 int main() {
     int x;
 }";
-    let expected = vec![Statement::Decl(identifier("x"))];
+    let expected = vec![Statement::Decl(Type::Int, identifier("x"))];
     assert_eq!(parse_stmts(source).unwrap(), expected);
 
     let source = "
@@ -342,8 +342,8 @@ int main() {
     int y;
 }";
     let expected = vec![
-        Statement::Decl(identifier("x")),
-        Statement::Decl(identifier("y")),
+        Statement::Decl(Type::Int, identifier("x")),
+        Statement::Decl(Type::Int, identifier("y")),
     ];
     assert_eq!(parse_stmts(source).unwrap(), expected);
 
@@ -355,7 +355,7 @@ int main() {
     return 2;
 }";
     let expected = vec![
-        Statement::Decl(identifier("x")),
+        Statement::Decl(Type::Int, identifier("x")),
         Statement::Expr(Expr::Integer(1)),
         Statement::Return(Expr::Integer(2)),
     ];
@@ -369,6 +369,7 @@ int main() {
     int x = 1 + 2 * 3;
 }";
     let expected = vec![Statement::DeclAssignment(
+        Type::Int,
         identifier("x"),
         binary(
             BinaryOp::Add,
@@ -390,7 +391,7 @@ int main() {
     assert_eq!(
         parse_stmts(source).unwrap(),
         vec![
-            Statement::Decl(identifier("x")),
+            Statement::Decl(Type::Int, identifier("x")),
             Statement::Expr(Expr::Assign(
                 identifier("x"),
                 Box::new(binary(
@@ -412,7 +413,7 @@ int main() {
     assert_eq!(
         parse_stmts(source).unwrap(),
         vec![
-            Statement::Decl(identifier("x")),
+            Statement::Decl(Type::Int, identifier("x")),
             Statement::Expr(Expr::Assign(identifier("x"), Box::new(Expr::Integer(5)))),
             Statement::Return(binary(
                 BinaryOp::Add,
@@ -444,7 +445,7 @@ int main() {
     let statements = parse_stmts(source).unwrap();
     match statements.as_slice() {
         [
-            Statement::Decl(x),
+            Statement::Decl(_, x),
             Statement::Expr(Expr::Assign(y, _)),
             Statement::Return(Expr::Binary { lhs, .. }),
         ] => {
@@ -672,7 +673,11 @@ int main() {
         parse_stmts(source).unwrap(),
         vec![
             for_loop(
-                Some(Statement::DeclAssignment(identifier("i"), Expr::Integer(0))),
+                Some(Statement::DeclAssignment(
+                    Type::Int,
+                    identifier("i"),
+                    Expr::Integer(0)
+                )),
                 Some(binary(
                     BinaryOp::Less,
                     Expr::Variable(identifier("i")),
@@ -691,7 +696,11 @@ int main() {
                 })
             ),
             for_loop(
-                Some(Statement::DeclAssignment(identifier("i"), Expr::Integer(0))),
+                Some(Statement::DeclAssignment(
+                    Type::Int,
+                    identifier("i"),
+                    Expr::Integer(0)
+                )),
                 Some(binary(
                     BinaryOp::Less,
                     Expr::Variable(identifier("i")),
@@ -820,7 +829,11 @@ int main() {
     assert_eq!(
         parse_stmts(source).unwrap(),
         vec![for_loop(
-            Some(Statement::DeclAssignment(identifier("i"), Expr::Integer(0))),
+            Some(Statement::DeclAssignment(
+                Type::Int,
+                identifier("i"),
+                Expr::Integer(0)
+            )),
             Some(binary(
                 BinaryOp::Less,
                 Expr::Variable(identifier("i")),
@@ -926,7 +939,7 @@ int main() {
         parse_stmts(source).unwrap(),
         vec![Statement::Block(Block {
             statements: vec![
-                Statement::Decl(identifier("x")),
+                Statement::Decl(Type::Int, identifier("x")),
                 Statement::Expr(Expr::Assign(identifier("x"), Box::new(Expr::Integer(1)))),
             ],
         })]
@@ -972,11 +985,13 @@ int main() {
         vec![
             Function {
                 name: identifier("three"),
+                return_type: Type::Int,
                 params: Vec::new(),
                 body: vec![Statement::Return(Expr::Integer(3))]
             },
             Function {
                 name: identifier("main"),
+                return_type: Type::Int,
                 params: Vec::new(),
                 body: vec![Statement::Expr(Expr::Call(identifier("three"), Vec::new()))]
             }
@@ -995,7 +1010,8 @@ int add(int a, int b) {
         program.functions,
         vec![Function {
             name: identifier("add"),
-            params: vec![identifier("a"), identifier("b")],
+            return_type: Type::Int,
+            params: vec![(Type::Int, identifier("a")), (Type::Int, identifier("b"))],
             body: vec![Statement::Return(Expr::Binary {
                 op: BinaryOp::Add,
                 lhs: Box::new(Expr::Variable(identifier("a"))),
@@ -1016,6 +1032,7 @@ int main() {
         program.functions,
         vec![Function {
             name: identifier("main"),
+            return_type: Type::Int,
             params: Vec::new(),
             body: vec![Statement::Return(Expr::Call(
                 identifier("add"),

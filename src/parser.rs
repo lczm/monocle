@@ -324,7 +324,6 @@ impl<'a> Parser<'a> {
         // declarations like "int x;" and "int x = expr;"
         if self.peek() == Some(TokenKind::Int) {
             let ty = self.parse_type()?;
-            self.iter.next();
             if let Some(TokenKind::Identifier(name)) = self.peek() {
                 let span = self.iter.peek().unwrap().span;
                 self.iter.next();

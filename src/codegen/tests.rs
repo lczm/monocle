@@ -18,6 +18,7 @@ fn program(statements: Vec<Statement>) -> crate::Program {
                 name: "main".into(),
                 span: (0..0).into(),
             },
+            return_type: crate::Type::Int,
             params: Vec::new(),
             body: statements,
         }],
