@@ -166,9 +166,6 @@ fn emit_function(
         emit_line(assembly, &format!("sd a{i}, {offset}(s0)"));
     }
 
-    // the walk consumes the pre-pass slots in the same DFS order
-    let mut slot_index = 0;
-
     // run through the whole body and emit code for each statement in order
     let mut loops = Vec::new();
     emit_statement(

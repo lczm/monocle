@@ -157,7 +157,7 @@ impl<'a> Parser<'a> {
 
         // an empty translation unit has no entry point
         if functions.is_empty() {
-            return Err(self.expected_error("'int'"));
+            return Err(self.expected_error("a type"));
         }
 
         Ok(Program { functions })
@@ -322,7 +322,10 @@ impl<'a> Parser<'a> {
         }
 
         // declarations like "int x;" and "int x = expr;"
-        if self.peek() == Some(TokenKind::Int) {
+        if self
+            .peek()
+            .is_some_and(|kind| type_for_token(&kind).is_some())
+        {
             let ty = self.parse_type()?;
             if let Some(TokenKind::Identifier(name)) = self.peek() {
                 let span = self.iter.peek().unwrap().span;
@@ -337,7 +340,7 @@ impl<'a> Parser<'a> {
                 self.expect(TokenKind::Semicolon, "';'")?;
                 return Ok(Statement::Decl(ty, ident));
             }
-            return Err(self.expected_error("an identifier after 'int'"));
+            return Err(self.expected_error("an identifier after a type"));
         }
 
         if self.peek() == Some(TokenKind::LBrace) {
@@ -624,13 +627,11 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_type(&mut self) -> Result<Type, ParseError> {
-        match self.peek() {
-            Some(TokenKind::Int) => {
-                self.iter.next();
-                Ok(Type::Int)
-            }
-            _ => Err(self.expected_error("'int'")),
+        if let Some(ty) = self.peek().and_then(|kind| type_for_token(&kind)) {
+            self.iter.next();
+            return Ok(ty);
         }
+        Err(self.expected_error("a type"))
     }
 
     fn peek(&mut self) -> Option<TokenKind> {
@@ -662,6 +663,14 @@ impl<'a> Parser<'a> {
                 expected,
             },
         }
+    }
+}
+
+fn type_for_token(kind: &TokenKind) -> Option<Type> {
+    match kind {
+        TokenKind::Int => Some(Type::Int),
+        TokenKind::Long => Some(Type::Long),
+        _ => None,
     }
 }
 

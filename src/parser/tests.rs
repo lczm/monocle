@@ -476,14 +476,19 @@ fn reject_malformed_input_with_expected_token_and_span() {
         ("int main() { 1) }", "';'", 14..15),
         ("int main() { 1++2 }", "';'", 14..16),
         ("int main() { 1--2 }", "';'", 14..16),
-        // a program must start with the one supported function form
-        ("intmain() {}", "'int'", 0..7),
+        // a program must start with a type
+        ("intmain() {}", "a type", 0..7),
         ("int () {}", "a function name", 4..5),
-        ("int main(1) {}", "'int'", 9..10),
+        ("int main(1) {}", "a type", 9..10),
         ("int main() { 1 }", "';'", 15..16),
-        ("int main() {} 1", "'int'", 14..15),
-        ("int main() { int; }", "an identifier after 'int'", 16..17),
-        ("int main() { int 5; }", "an identifier after 'int'", 17..18),
+        ("int main() {} 1", "a type", 14..15),
+        ("int main() { int; }", "an identifier after a type", 16..17),
+        (
+            "int main() { int 5; }",
+            "an identifier after a type",
+            17..18,
+        ),
+        ("char main() { return 0; }", "a type", 0..4),
     ] {
         let error = parse_stmts(source).unwrap_err();
         assert!(
@@ -503,7 +508,7 @@ fn reject_malformed_input_with_expected_token_and_span() {
 #[test]
 fn report_missing_input_at_eof() {
     for (source, expected) in [
-        ("", "'int'"),
+        ("", "a type"),
         ("int main() { 1 +", "an integer, identifier or '('"),
         ("int main() { (1 + 2", "')'"),
         ("int main() {", "a statement or '}'"),
@@ -1017,6 +1022,32 @@ int add(int a, int b) {
                 lhs: Box::new(Expr::Variable(identifier("a"))),
                 rhs: Box::new(Expr::Variable(identifier("b"))),
             })]
+        }]
+    );
+}
+
+#[test]
+fn parse_long_declarations_and_parameters() {
+    let source = "
+long add(long a) {
+    long x = a;
+    return x;
+}";
+    let program = parse_program(source).unwrap();
+    assert_eq!(
+        program.functions,
+        vec![Function {
+            name: identifier("add"),
+            return_type: Type::Long,
+            params: vec![(Type::Long, identifier("a"))],
+            body: vec![
+                Statement::DeclAssignment(
+                    Type::Long,
+                    identifier("x"),
+                    Expr::Variable(identifier("a")),
+                ),
+                Statement::Return(Expr::Variable(identifier("x"))),
+            ],
         }]
     );
 }

@@ -631,6 +631,26 @@ main:
 }
 
 #[test]
+fn long_uses_the_same_code_as_int() {
+    asm_eq(
+        compile_body("long x = 1; return x;"),
+        compile_body("int x = 1; return x;"),
+    );
+    asm_eq(
+        compile("long f(long a) { return a; }"),
+        compile("int f(int a) { return a; }"),
+    );
+}
+
+#[test]
+fn parameters_and_locals_get_distinct_slots() {
+    let asm = compile("int f(int a) { int b = a; return b; }");
+    assert!(asm.contains("sd a0, 0(s0)"));
+    assert!(asm.contains("sd a0, 8(s0)"));
+    assert!(asm.contains("ld a0, 8(s0)"));
+}
+
+#[test]
 fn frame_size_rounds_up_to_16() {
     // two 8-byte slots fit in 16 bytes
     let source = "
