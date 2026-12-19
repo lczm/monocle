@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use crate::{
     BinaryOp, Block, Expr, Function, Identifier, Program, Statement, UnaryOp, errors::CodegenError,
+    parser::Type,
 };
 
 struct Frame {
@@ -14,11 +15,12 @@ struct LoopTarget {
     continue_to: String,
 }
 
-fn build_frame(params: &[Identifier], body: &Block) -> Frame {
+fn build_frame(params: &[(Type, Identifier)], body: &Block) -> Frame {
     let mut slots = Vec::new();
     let mut next_offset = 0;
     // put all the params into the frame local slots
-    for param in params {
+    // todo: do something with the type once more types come in
+    for (_ty, param) in params {
         slots.push((param.name.clone(), next_offset));
         next_offset += 8;
     }
@@ -36,7 +38,7 @@ fn build_frame(params: &[Identifier], body: &Block) -> Frame {
 fn collect_slots(statements: &[Statement], slots: &mut Vec<(String, i32)>, next_offset: &mut i32) {
     for statement in statements {
         match statement {
-            Statement::Decl(identifier) | Statement::DeclAssignment(identifier, _) => {
+            Statement::Decl(_ty, identifier) | Statement::DeclAssignment(_ty, identifier, _) => {
                 slots.push((identifier.name.clone(), *next_offset));
                 *next_offset += 8;
             }
@@ -132,6 +134,7 @@ fn emit_function(
         name,
         body: statements,
         params,
+        return_type: _,
     } = function;
     let name = name.name;
     let end_label = format!(".L{name}_end");
@@ -237,11 +240,11 @@ fn emit_statement(
         Statement::Expr(expr) => emit_expr(expr, assembly, next_label, scopes)?,
         // declarations reserve their slot in the pre-pass; the walk only
         // registers the name in its scope
-        Statement::Decl(_) => {
+        Statement::Decl(_, _) => {
             declare_slot(frame, slot_index, scopes)?;
         }
         // declaration first, so the initializer can reference the name
-        Statement::DeclAssignment(_, value) => {
+        Statement::DeclAssignment(_, _, value) => {
             let offset = declare_slot(frame, slot_index, scopes)?;
             emit_expr(value, assembly, next_label, scopes)?;
             emit_line(assembly, &format!("sd a0, {offset}(s0)"));

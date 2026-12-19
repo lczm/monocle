@@ -31,6 +31,10 @@ pub enum TokenKind {
 
     #[token("int")]
     Int,
+    #[token("char")]
+    Char,
+    #[token("long")]
+    Long,
     #[token("sizeof")]
     Sizeof,
     #[token("return")]

@@ -32,7 +32,7 @@ pub(crate) fn analyze(program: &Program, source: &str) -> Result<(), AnalysisErr
         let mut scopes: Vec<HashSet<String>> = vec![HashSet::new()];
 
         for param in &function.params {
-            declare(param, &mut scopes, source)?;
+            declare(&param.1, &mut scopes, source)?;
         }
 
         // pass scope stack through
@@ -58,8 +58,8 @@ fn check_stmt(
         Statement::Expr(expr) | Statement::Return(expr) => {
             check_expr(expr, scopes, functions, source)
         }
-        Statement::Decl(identifier) => declare(identifier, scopes, source),
-        Statement::DeclAssignment(identifier, value) => {
+        Statement::Decl(_ty, identifier) => declare(identifier, scopes, source),
+        Statement::DeclAssignment(_ty, identifier, value) => {
             // declare then check the expression that is initialized
             declare(identifier, scopes, source)?;
             check_expr(value, scopes, functions, source)

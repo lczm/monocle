@@ -47,9 +47,9 @@ pub enum Statement {
     Return(Expr),
     // todo: this will be changed to parsing some type in the future
     // declarations, but hardcoded to int for now
-    Decl(Identifier),
+    Decl(Type, Identifier),
     // "int x = expr;"
-    DeclAssignment(Identifier, Expr),
+    DeclAssignment(Type, Identifier, Expr),
     // "if (expr) stmt" or "if (expr) stmt else stmt"
     If {
         condition: Expr,
@@ -90,7 +90,16 @@ pub struct Program {
 pub struct Function {
     pub name: Identifier,
     pub body: Vec<Statement>,
-    pub params: Vec<Identifier>,
+    pub params: Vec<(Type, Identifier)>,
+    pub return_type: Type,
+}
+
+// add the rest of the types as they come
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Type {
+    Char,
+    Int,
+    Long,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -157,9 +166,7 @@ impl<'a> Parser<'a> {
     fn parse_function(&mut self) -> Result<Function, ParseError> {
         let mut statements = Vec::new();
 
-        // always expect ints for now
-        // todo: change to parsing some type in the future
-        self.expect(TokenKind::Int, "'int'")?;
+        let return_type = self.parse_type()?;
         let name = match self.peek() {
             Some(TokenKind::Identifier(name)) => {
                 let span = self.iter.peek().unwrap().span;
@@ -176,7 +183,7 @@ impl<'a> Parser<'a> {
         if self.peek() != Some(TokenKind::RParen) {
             loop {
                 // todo : update this for when we have proper types
-                self.expect(TokenKind::Int, "'int'")?;
+                let param_type = self.parse_type()?;
                 let parameter = match self.peek() {
                     Some(TokenKind::Identifier(name)) => {
                         let span = self.iter.peek().unwrap().span;
@@ -185,7 +192,7 @@ impl<'a> Parser<'a> {
                     }
                     _ => return Err(self.expected_error("a parameter identifier")),
                 };
-                parameters.push(parameter);
+                parameters.push((param_type, parameter));
 
                 // there is more parameters, consume comma and restart
                 if self.peek() == Some(TokenKind::Comma) {
@@ -210,6 +217,7 @@ impl<'a> Parser<'a> {
             name,
             body: statements,
             params: parameters,
+            return_type,
         })
     }
 
@@ -315,6 +323,7 @@ impl<'a> Parser<'a> {
 
         // declarations like "int x;" and "int x = expr;"
         if self.peek() == Some(TokenKind::Int) {
+            let ty = self.parse_type()?;
             self.iter.next();
             if let Some(TokenKind::Identifier(name)) = self.peek() {
                 let span = self.iter.peek().unwrap().span;
@@ -324,10 +333,10 @@ impl<'a> Parser<'a> {
                     self.iter.next();
                     let value = self.parse_expr()?;
                     self.expect(TokenKind::Semicolon, "';'")?;
-                    return Ok(Statement::DeclAssignment(ident, value));
+                    return Ok(Statement::DeclAssignment(ty, ident, value));
                 }
                 self.expect(TokenKind::Semicolon, "';'")?;
-                return Ok(Statement::Decl(ident));
+                return Ok(Statement::Decl(ty, ident));
             }
             return Err(self.expected_error("an identifier after 'int'"));
         }
@@ -612,6 +621,16 @@ impl<'a> Parser<'a> {
                 Ok(expression)
             }
             _ => Err(self.expected_error("an integer, identifier or '('")),
+        }
+    }
+
+    fn parse_type(&mut self) -> Result<Type, ParseError> {
+        match self.peek() {
+            Some(TokenKind::Int) => {
+                self.iter.next();
+                Ok(Type::Int)
+            }
+            _ => Err(self.expected_error("'int'")),
         }
     }
 
