@@ -97,6 +97,8 @@ pub struct Function {
 pub enum UnaryOp {
     Plus,
     Minus,
+    Not,
+    BitNot,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -482,6 +484,8 @@ impl<'a> Parser<'a> {
         let op = match self.peek() {
             Some(TokenKind::Plus) => UnaryOp::Plus,
             Some(TokenKind::Minus) => UnaryOp::Minus,
+            Some(TokenKind::Bang) => UnaryOp::Not,
+            Some(TokenKind::Tilde) => UnaryOp::BitNot,
             _ => return self.parse_primary(),
         };
         self.iter.next();
