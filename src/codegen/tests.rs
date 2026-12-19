@@ -184,6 +184,76 @@ main:
 }
 
 #[test]
+fn bitwise_operators_follow_precedence() {
+    let expected = r#"
+	.text
+	.globl main
+main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
+	li a0, 1
+	addi sp, sp, -16
+	sd a0, 0(sp)
+	li a0, 2
+	addi sp, sp, -16
+	sd a0, 0(sp)
+	li a0, 3
+	addi sp, sp, -16
+	sd a0, 0(sp)
+	li a0, 4
+	ld t0, 0(sp)
+	addi sp, sp, 16
+	and a0, t0, a0
+	ld t0, 0(sp)
+	addi sp, sp, 16
+	xor a0, t0, a0
+	ld t0, 0(sp)
+	addi sp, sp, 16
+	or a0, t0, a0
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
+	ret
+
+"#;
+    asm_eq(compile_body("1 | 2 ^ 3 & 4;"), expected);
+}
+
+#[test]
+fn shifts_bind_looser_than_addition() {
+    let expected = r#"
+	.text
+	.globl main
+main:
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	sd s0, 0(sp)
+	mv s0, sp
+	li a0, 1
+	addi sp, sp, -16
+	sd a0, 0(sp)
+	li a0, 2
+	ld t0, 0(sp)
+	addi sp, sp, 16
+	add a0, t0, a0
+	addi sp, sp, -16
+	sd a0, 0(sp)
+	li a0, 3
+	ld t0, 0(sp)
+	addi sp, sp, 16
+	sll a0, t0, a0
+	ld s0, 0(sp)
+	ld ra, 8(sp)
+	addi sp, sp, 16
+	ret
+
+"#;
+    asm_eq(compile_body("1 + 2 << 3;"), expected);
+}
+
+#[test]
 fn comparison_operators_emit_set_instructions() {
     for (operator, instructions) in [
         ("<", "slt a0, t0, a0"),
