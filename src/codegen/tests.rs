@@ -146,6 +146,11 @@ fn binary_operators_keep_left_and_right_operands_in_order() {
         ("*", "mul"),
         ("/", "div"),
         ("%", "rem"),
+        ("&", "and"),
+        ("|", "or"),
+        ("^", "xor"),
+        ("<<", "sll"),
+        (">>", "sra"),
     ] {
         let expected = format!(
             r#"

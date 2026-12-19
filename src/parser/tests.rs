@@ -166,6 +166,49 @@ fn parse_logical_and_or_precedence() {
 }
 
 #[test]
+fn parse_bitwise_and_shift_precedence() {
+    use BinaryOp::*;
+    use Expr::Integer as int;
+
+    for (source, expected) in [
+        (
+            "1 + 2 << 3;",
+            binary(ShiftLeft, binary(Add, int(1), int(2)), int(3)),
+        ),
+        (
+            "1 << 2 + 3;",
+            binary(ShiftLeft, int(1), binary(Add, int(2), int(3))),
+        ),
+        (
+            "1 == 2 & 3;",
+            binary(BitAnd, binary(Equal, int(1), int(2)), int(3)),
+        ),
+        (
+            "1 | 2 ^ 3 & 4;",
+            binary(
+                BitOr,
+                int(1),
+                binary(BitXor, int(2), binary(BitAnd, int(3), int(4))),
+            ),
+        ),
+        (
+            "1 < 2 && 3 & 4;",
+            binary(
+                And,
+                binary(Less, int(1), int(2)),
+                binary(BitAnd, int(3), int(4)),
+            ),
+        ),
+        (
+            "1 >> 2 >> 3;",
+            binary(ShiftRight, binary(ShiftRight, int(1), int(2)), int(3)),
+        ),
+    ] {
+        assert_eq!(parse(source).unwrap(), vec![expected], "{source}");
+    }
+}
+
+#[test]
 fn parse_unary_signs() {
     use Expr::Integer as int;
     use UnaryOp::*;

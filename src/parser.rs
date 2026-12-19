@@ -116,6 +116,11 @@ pub enum BinaryOp {
     GreaterEqual,
     And,
     Or,
+    BitAnd,
+    BitOr,
+    BitXor,
+    ShiftLeft,
+    ShiftRight,
 }
 
 pub(crate) struct Parser<'a> {
@@ -381,14 +386,59 @@ impl<'a> Parser<'a> {
         Ok(lhs)
     }
 
-    // logical_and = equality (("&&") equality)*
+    // logical_and = bitwise_or (("&&") bitwise_or)*
     fn parse_logical_and(&mut self) -> Result<Expr, ParseError> {
-        let mut lhs = self.parse_equality()?;
+        let mut lhs = self.parse_bitwise_or()?;
         while let Some(TokenKind::AndAnd) = self.peek() {
+            self.iter.next();
+            let rhs = self.parse_bitwise_or()?;
+            lhs = Expr::Binary {
+                op: BinaryOp::And,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+            };
+        }
+        Ok(lhs)
+    }
+
+    // bitwise_or = bitwise_xor (("|") bitwise_xor)*
+    fn parse_bitwise_or(&mut self) -> Result<Expr, ParseError> {
+        let mut lhs = self.parse_bitwise_xor()?;
+        while let Some(TokenKind::Pipe) = self.peek() {
+            self.iter.next();
+            let rhs = self.parse_bitwise_xor()?;
+            lhs = Expr::Binary {
+                op: BinaryOp::BitOr,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+            };
+        }
+        Ok(lhs)
+    }
+
+    // bitwise_xor = bitwise_and (("^") bitwise_and)*
+    fn parse_bitwise_xor(&mut self) -> Result<Expr, ParseError> {
+        let mut lhs = self.parse_bitwise_and()?;
+        while let Some(TokenKind::Caret) = self.peek() {
+            self.iter.next();
+            let rhs = self.parse_bitwise_and()?;
+            lhs = Expr::Binary {
+                op: BinaryOp::BitXor,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+            };
+        }
+        Ok(lhs)
+    }
+
+    // bitwise_and = equality (("&") equality)*
+    fn parse_bitwise_and(&mut self) -> Result<Expr, ParseError> {
+        let mut lhs = self.parse_equality()?;
+        while let Some(TokenKind::Ampersand) = self.peek() {
             self.iter.next();
             let rhs = self.parse_equality()?;
             lhs = Expr::Binary {
-                op: BinaryOp::And,
+                op: BinaryOp::BitAnd,
                 lhs: Box::new(lhs),
                 rhs: Box::new(rhs),
             };
@@ -416,15 +466,35 @@ impl<'a> Parser<'a> {
         Ok(lhs)
     }
 
-    // relational = additive (("<" | "<=" | ">" | ">=") additive)*
+    // relational = shift (("<" | "<=" | ">" | ">=") shift)*
     fn parse_relational(&mut self) -> Result<Expr, ParseError> {
-        let mut lhs = self.parse_additive()?;
+        let mut lhs = self.parse_shift()?;
         loop {
             let op = match self.peek() {
                 Some(TokenKind::Less) => BinaryOp::Less,
                 Some(TokenKind::LessEqual) => BinaryOp::LessEqual,
                 Some(TokenKind::Greater) => BinaryOp::Greater,
                 Some(TokenKind::GreaterEqual) => BinaryOp::GreaterEqual,
+                _ => break,
+            };
+            self.iter.next();
+            let rhs = self.parse_shift()?;
+            lhs = Expr::Binary {
+                op,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+            };
+        }
+        Ok(lhs)
+    }
+
+    // shift = additive (("<<" | ">>") additive)*
+    fn parse_shift(&mut self) -> Result<Expr, ParseError> {
+        let mut lhs = self.parse_additive()?;
+        loop {
+            let op = match self.peek() {
+                Some(TokenKind::LessLess) => BinaryOp::ShiftLeft,
+                Some(TokenKind::GreaterGreater) => BinaryOp::ShiftRight,
                 _ => break,
             };
             self.iter.next();

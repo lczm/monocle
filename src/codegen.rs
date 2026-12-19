@@ -499,6 +499,12 @@ fn emit_expr(
                 BinaryOp::Multiply => emit_line(assembly, "mul a0, t0, a0"),
                 BinaryOp::Divide => emit_line(assembly, "div a0, t0, a0"),
                 BinaryOp::Modulo => emit_line(assembly, "rem a0, t0, a0"),
+                BinaryOp::BitAnd => emit_line(assembly, "and a0, t0, a0"),
+                BinaryOp::BitOr => emit_line(assembly, "or a0, t0, a0"),
+                BinaryOp::BitXor => emit_line(assembly, "xor a0, t0, a0"),
+                BinaryOp::ShiftLeft => emit_line(assembly, "sll a0, t0, a0"),
+                // arithmetic shift: int is signed until unsigned exists
+                BinaryOp::ShiftRight => emit_line(assembly, "sra a0, t0, a0"),
 
                 // slt rd, rs1, rs2 sets rd = rs1 < rs2 (signed).
                 // slt rd, rs1, rs2 is rd = rs1 < rs2
