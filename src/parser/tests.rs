@@ -51,6 +51,13 @@ fn binary(op: BinaryOp, lhs: Expr, rhs: Expr) -> Expr {
     }
 }
 
+fn unary(op: UnaryOp, operand: Expr) -> Expr {
+    Expr::Unary {
+        op,
+        operand: Box::new(operand),
+    }
+}
+
 // mocking the span since it doesn't really matter here
 fn identifier(name: &str) -> Identifier {
     Identifier {
@@ -160,20 +167,40 @@ fn parse_logical_and_or_precedence() {
 
 #[test]
 fn parse_unary_signs() {
-    assert_eq!(
-        parse("-(1 + 2) * +3;").unwrap(),
-        vec![binary(
-            BinaryOp::Multiply,
-            Expr::Unary {
-                op: UnaryOp::Minus,
-                operand: Box::new(binary(BinaryOp::Add, Expr::Integer(1), Expr::Integer(2))),
-            },
-            Expr::Unary {
-                op: UnaryOp::Plus,
-                operand: Box::new(Expr::Integer(3)),
-            },
-        )]
-    );
+    use Expr::Integer as int;
+    use UnaryOp::*;
+
+    for (source, expected) in [
+        ("+3;", unary(Plus, int(3))),
+        ("-3;", unary(Minus, int(3))),
+        ("!0;", unary(Not, int(0))),
+        ("~5;", unary(BitNot, int(5))),
+        // unary ops stack right to left
+        ("!!3;", unary(Not, unary(Not, int(3)))),
+        ("!~3;", unary(Not, unary(BitNot, int(3)))),
+        ("-+3;", unary(Minus, unary(Plus, int(3)))),
+        // unary binds tighter than binary
+        ("!1 + 2;", binary(BinaryOp::Add, unary(Not, int(1)), int(2))),
+        (
+            "~1 * 2;",
+            binary(BinaryOp::Multiply, unary(BitNot, int(1)), int(2)),
+        ),
+        (
+            "-(1 + 2) * +3;",
+            binary(
+                BinaryOp::Multiply,
+                unary(Minus, binary(BinaryOp::Add, int(1), int(2))),
+                unary(Plus, int(3)),
+            ),
+        ),
+        // unary applies to a parenthesized operand
+        (
+            "!(1 + 2);",
+            unary(Not, binary(BinaryOp::Add, int(1), int(2))),
+        ),
+    ] {
+        assert_eq!(parse(source).unwrap(), vec![expected], "{source}");
+    }
 }
 
 #[test]

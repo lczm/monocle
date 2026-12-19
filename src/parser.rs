@@ -479,7 +479,7 @@ impl<'a> Parser<'a> {
         Ok(lhs)
     }
 
-    // unary = ("+" | "-") unary | primary
+    // unary = ("+" | "-" | "!" | "~") unary | primary
     fn parse_unary(&mut self) -> Result<Expr, ParseError> {
         let op = match self.peek() {
             Some(TokenKind::Plus) => UnaryOp::Plus,
