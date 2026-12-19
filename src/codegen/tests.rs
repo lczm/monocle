@@ -80,9 +80,12 @@ main:
 }
 
 #[test]
-fn unary_plus_and_minus() {
+fn unary_operators() {
     assert_eq!(compile_body("+42;"), compile_body("42;"));
-    let expected = r#"
+    const OPERATOR_INSTRUCTIONS: &[(&str, &str)] = &[("-", "neg"), ("!", "seqz"), ("~", "not")];
+    for (operator, instruction) in OPERATOR_INSTRUCTIONS {
+        let expected = format!(
+            r#"
 	.text
 	.globl main
 main:
@@ -91,19 +94,24 @@ main:
 	sd s0, 0(sp)
 	mv s0, sp
 	li a0, 42
-	neg a0, a0
+	{instruction} a0, a0
 	ld s0, 0(sp)
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
 
-"#;
-    asm_eq(compile_body("-42;"), expected);
+"#
+        );
+        asm_eq(compile_body(&format!("{operator}42;")), expected);
+    }
 }
 
 #[test]
-fn unary_minus_applies_to_compound_operands() {
-    let expected = r#"
+fn unary_operators_apply_to_compound_operands() {
+    const OPERATOR_INSTRUCTIONS: &[(&str, &str)] = &[("-", "neg"), ("!", "seqz"), ("~", "not")];
+    for (operator, instruction) in OPERATOR_INSTRUCTIONS {
+        let expected = format!(
+            r#"
 	.text
 	.globl main
 main:
@@ -118,14 +126,16 @@ main:
 	ld t0, 0(sp)
 	addi sp, sp, 16
 	add a0, t0, a0
-	neg a0, a0
+	{instruction} a0, a0
 	ld s0, 0(sp)
 	ld ra, 8(sp)
 	addi sp, sp, 16
 	ret
 
-"#;
-    asm_eq(compile_body("-(1 + 2);"), expected);
+"#
+        );
+        asm_eq(compile_body(&format!("{operator}(1 + 2);")), expected);
+    }
 }
 
 #[test]

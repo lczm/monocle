@@ -412,8 +412,17 @@ fn emit_expr(
         }
         Expr::Unary { op, operand } => {
             emit_expr(operand, assembly, next_label, scopes)?;
-            if *op == UnaryOp::Minus {
-                emit_line(assembly, "neg a0, a0");
+            match *op {
+                UnaryOp::Minus => {
+                    emit_line(assembly, "neg a0, a0");
+                }
+                UnaryOp::Not => {
+                    emit_line(assembly, "seqz a0, a0");
+                }
+                UnaryOp::BitNot => {
+                    emit_line(assembly, "not a0, a0");
+                }
+                _ => {}
             }
             Ok(())
         }
