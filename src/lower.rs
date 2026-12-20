@@ -1,6 +1,8 @@
+use std::collections::HashMap;
+
 use crate::{
-    Program, Type,
-    ir::{Function, FunctionBuilder, Instruction, IrError, Module, Operand, Terminator},
+    Expr, Program, Statement, Type,
+    ir::{Function, FunctionBuilder, Instruction, IrError, Module, Operand, Terminator, ValueId},
     parser,
 };
 
@@ -24,35 +26,175 @@ fn lower_function(function: &parser::Function) -> Result<Function, IrError> {
         .map(|(ty, _)| lower_type(*ty))
         .collect();
 
-    let mut builder = FunctionBuilder::new(
-        &function.name.name,
-        &param_types,
-        lower_type(function.return_type),
-    );
+    // lower the body of the function
+    let mut lowerer = AstLowerer {
+        builder: FunctionBuilder::new(
+            &function.name.name,
+            &param_types,
+            lower_type(function.return_type),
+        ),
+        scopes: vec![HashMap::new()],
+    };
 
-    let params = builder.params().to_vec();
+    let params = lowerer.builder.params().to_vec();
     // for each (type, param) and (identifier)
     for (&(ty, param_value), (_, identifier)) in params.iter().zip(&function.params) {
         // set name for readability
-        builder.set_name(param_value, &identifier.name);
-        let slot = builder.temp(ty);
-        builder.push(Instruction::Alloca { dst: slot, ty });
-        builder.push(Instruction::Store {
+        lowerer.builder.set_name(param_value, &identifier.name);
+        let slot = lowerer.builder.temp(ty);
+        lowerer.builder.push(Instruction::Alloca { dst: slot, ty });
+        lowerer.builder.push(Instruction::Store {
             addr: Operand::Value(slot),
             value: Operand::Value(param_value),
             ty,
         });
+        // haven't lowered the body, there is guaranteed to be the initialized scope
+        lowerer.scopes[0].insert(identifier.name.clone(), (slot, ty));
     }
 
-    // make every function end in a terminator
-    let ty = Type::Long;
-    let zero = builder.temp(ty);
-    builder.push(Instruction::Const {
-        dst: zero,
-        value: 0,
-        ty,
-    });
-    builder.set_term(Terminator::Return(Some(Operand::Value(zero))));
+    // lower the body of the functoin
+    lowerer.lower_statements(&function.body)?;
 
-    builder.finish()
+    // if it does not include a return, we hardcode a return 0 for now
+    if !lowerer.builder.is_terminated() {
+        // make every function end in a terminator
+        let ty = Type::Long;
+        let zero = lowerer.builder.temp(ty);
+        lowerer.builder.push(Instruction::Const {
+            dst: zero,
+            value: 0,
+            ty,
+        });
+        lowerer
+            .builder
+            .set_term(Terminator::Return(Some(Operand::Value(zero))));
+    }
+
+    lowerer.builder.finish()
+}
+
+struct AstLowerer {
+    builder: FunctionBuilder,
+    scopes: Vec<HashMap<String, (ValueId, Type)>>,
+}
+
+impl AstLowerer {
+    fn lower_statements(&mut self, statements: &[Statement]) -> Result<(), IrError> {
+        for statement in statements {
+            self.lower_statement(statement)?;
+        }
+        Ok(())
+    }
+
+    fn lower_statement(&mut self, statement: &Statement) -> Result<(), IrError> {
+        if self.builder.is_terminated() {
+            return Ok(());
+        }
+
+        match statement {
+            Statement::Return(expr) => {
+                let value = self.lower_expr(expr)?;
+                self.builder.set_term(Terminator::Return(Some(value)));
+                Ok(())
+            }
+            Statement::Expr(expr) => {
+                self.lower_expr(expr)?;
+                Ok(())
+            }
+            Statement::Block(block) => {
+                self.scopes.push(HashMap::new());
+                let result = self.lower_statements(&block.statements);
+                self.scopes.pop();
+                result
+            }
+            Statement::Decl(ty, identifier) => {
+                let ty = lower_type(*ty);
+                let slot = self.builder.temp(ty);
+                self.builder.set_name(slot, &identifier.name);
+                self.builder.push(Instruction::Alloca { dst: slot, ty });
+                self.scopes
+                    .last_mut()
+                    .expect("scope stack is never empty")
+                    .insert(identifier.name.clone(), (slot, ty));
+                Ok(())
+            }
+            Statement::DeclAssignment(ty, identifier, expr) => {
+                let ty = lower_type(*ty);
+                let slot = self.builder.temp(ty);
+                self.builder.set_name(slot, &identifier.name);
+                self.builder.push(Instruction::Alloca { dst: slot, ty });
+                self.scopes
+                    .last_mut()
+                    .expect("scope stack is never empty")
+                    .insert(identifier.name.clone(), (slot, ty));
+                let value = self.lower_expr(expr)?;
+                self.builder.push(Instruction::Store {
+                    addr: Operand::Value(slot),
+                    value,
+                    ty,
+                });
+                Ok(())
+            }
+            Statement::If { .. }
+            | Statement::While { .. }
+            | Statement::For { .. }
+            | Statement::Break
+            | Statement::Continue => todo!("statement lowering"),
+        }
+    }
+
+    fn lower_expr(&mut self, expr: &Expr) -> Result<Operand, IrError> {
+        match expr {
+            Expr::Integer(value) => {
+                let ty = Type::Long;
+                let dst = self.builder.temp(ty);
+                self.builder.push(Instruction::Const {
+                    dst,
+                    value: *value,
+                    ty,
+                });
+                Ok(Operand::Value(dst))
+            }
+            Expr::Variable(identifier) => {
+                let (slot, ty) = self.lookup(&identifier.name);
+                let dst = self.builder.temp(ty);
+                self.builder.push(Instruction::Load {
+                    dst,
+                    addr: Operand::Value(slot),
+                    ty,
+                });
+                Ok(Operand::Value(dst))
+            }
+            Expr::Binary { op, lhs, rhs } => {
+                if matches!(op, parser::BinaryOp::And | parser::BinaryOp::Or) {
+                    todo!("short circuit")
+                }
+
+                let lhs = self.lower_expr(lhs)?;
+                let rhs = self.lower_expr(rhs)?;
+                let ty = Type::Long;
+                let dst = self.builder.temp(ty);
+                self.builder.push(Instruction::Binary {
+                    dst,
+                    op: *op,
+                    lhs,
+                    rhs,
+                    ty,
+                });
+                Ok(Operand::Value(dst))
+            }
+            Expr::Unary { .. } | Expr::Assign(..) | Expr::Call(..) => {
+                todo!("todo")
+            }
+        }
+    }
+
+    fn lookup(&self, name: &str) -> (ValueId, Type) {
+        // look from inner to outer, for each scope try to get the first name
+        self.scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).copied())
+            .expect("undefined variable passed analysis")
+    }
 }
