@@ -21,6 +21,9 @@ struct Cli {
     #[arg(short, long)]
     ir: bool,
 
+    #[arg(long)]
+    ast_emit: bool,
+
     #[arg(short, long, conflicts_with_all = ["lex", "parse"], requires = "file")]
     run: bool,
 }
@@ -47,7 +50,11 @@ fn main() -> miette::Result<()> {
     // analysis step
     monocle::analyze(&program, &source)?;
 
-    // run ir optionally to test for now
+    if cli.ast_emit {
+        print!("{}", monocle::ast_codegen(program)?);
+        return Ok(());
+    }
+
     if cli.ir {
         let module = monocle::lower::lower(&program).expect("internal compiler error");
         println!("{module:#?}");
@@ -55,7 +62,8 @@ fn main() -> miette::Result<()> {
         return Ok(());
     }
 
-    print!("{}", monocle::codegen(program)?);
+    let module = monocle::lower::lower(&program).expect("internal compiler error");
+    print!("{}", monocle::codegen(&module)?);
 
     Ok(())
 }
@@ -104,7 +112,7 @@ fn run_program(file: &Path) -> miette::Result<()> {
     let tokens = monocle::lex(&source)?;
     let program = monocle::parse(tokens, &source)?;
     monocle::analyze(&program, &source)?;
-    let assembly = monocle::codegen(program)?;
+    let assembly = monocle::ast_codegen(program)?;
 
     // write it out to a file and link it separately
     fs::write(OUT_ASM, &assembly)

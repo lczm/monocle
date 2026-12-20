@@ -3,7 +3,7 @@ use super::*;
 fn compile(source: &str) -> String {
     let tokens = crate::lex(source).unwrap();
     let program = crate::parse(tokens, source).unwrap();
-    codegen(program).unwrap()
+    ast_codegen(program).unwrap()
 }
 
 // expression snippets are function bodies; wrap them
@@ -50,7 +50,7 @@ main:
 	ret
 
 "#;
-    asm_eq(codegen(program(vec![])).unwrap(), expected);
+    asm_eq(ast_codegen(program(vec![])).unwrap(), expected);
 }
 
 #[test]
@@ -74,7 +74,7 @@ main:
 "#
         );
         asm_eq(
-            codegen(program(vec![Statement::Expr(Expr::Integer(value))])).unwrap(),
+            ast_codegen(program(vec![Statement::Expr(Expr::Integer(value))])).unwrap(),
             expected,
         );
     }
@@ -1131,7 +1131,7 @@ int main() {
 }";
     let tokens = crate::lex(source).unwrap();
     let program = crate::parse(tokens, source).unwrap();
-    assert_eq!(codegen(program).unwrap_err(), expected_error);
+    assert_eq!(ast_codegen(program).unwrap_err(), expected_error);
 
     // writing to `z` with an assignment
     let source = "
@@ -1144,7 +1144,7 @@ int main() {
 }";
     let tokens = crate::lex(source).unwrap();
     let program = crate::parse(tokens, source).unwrap();
-    assert_eq!(codegen(program).unwrap_err(), expected_error);
+    assert_eq!(ast_codegen(program).unwrap_err(), expected_error);
 }
 
 #[test]
