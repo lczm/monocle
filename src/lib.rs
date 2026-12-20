@@ -1,7 +1,9 @@
 mod analysis;
 mod codegen;
 mod errors;
+pub mod ir;
 mod lexer;
+pub mod lower;
 mod parser;
 
 pub use codegen::codegen;
