@@ -1,9 +1,11 @@
 use crate::{BinaryOp, Type, UnaryOp};
 
+#[derive(Debug)]
 pub struct Module {
     pub functions: Vec<Function>,
 }
 
+#[derive(Debug)]
 pub struct Function {
     pub name: String,
     pub params: Vec<(Type, ValueId)>,
@@ -12,6 +14,7 @@ pub struct Function {
     pub values: Vec<ValueInfo>,
 }
 
+#[derive(Debug)]
 pub struct ValueInfo {
     pub ty: Type,
     pub name: Option<String>,
@@ -23,6 +26,7 @@ pub struct ValueId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BlockId(pub u32);
 
+#[derive(Debug)]
 pub struct BasicBlock {
     pub name: String,
     pub instructions: Vec<Instruction>,
@@ -35,6 +39,7 @@ pub enum Operand {
     Int(i64),
 }
 
+#[derive(Debug)]
 pub enum Instruction {
     Alloca {
         dst: ValueId,
@@ -81,6 +86,7 @@ pub enum Instruction {
     },
 }
 
+#[derive(Debug)]
 pub enum Terminator {
     Jump(BlockId),
     CondBr {
