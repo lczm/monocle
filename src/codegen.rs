@@ -1,6 +1,160 @@
-use crate::{errors::CodegenError, ir::Module};
+use crate::{
+    errors::CodegenError,
+    ir::{Function, Instruction, Module, Operand, Terminator, ValueId},
+};
+
+// every ValueId gets an 8-byte frame slot
+const SLOT_SIZE: i32 = 8;
 
 // take from emitted ir
-pub fn codegen(_module: &Module) -> Result<String, CodegenError> {
-    todo!("IR codegen")
+pub fn codegen(module: &Module) -> Result<String, CodegenError> {
+    let mut assembly = String::new();
+    emit_line(&mut assembly, ".text");
+    for function in &module.functions {
+        emit_function(function, &mut assembly)?;
+    }
+    Ok(assembly)
+}
+
+fn emit_line(assembly: &mut String, line: &str) {
+    assembly.push('\t');
+    assembly.push_str(line);
+    assembly.push('\n');
+}
+
+fn emit_label(assembly: &mut String, label: &str) {
+    assembly.push_str(label);
+    assembly.push_str(":\n");
+}
+
+fn emit_function_header(assembly: &mut String, name: &str) {
+    emit_line(assembly, &format!(".globl {name}"));
+    emit_label(assembly, name);
+}
+
+fn emit_frame_pointer(assembly: &mut String) {
+    emit_line(assembly, "mv s0, sp");
+}
+
+// RV64 needs to be 16-bytes aligned at all times
+fn round_up_to_16(bytes: i32) -> i32 {
+    (bytes + 15) / 16 * 16
+}
+
+// reserving a stack moves it down, releasing it moves it up
+fn reserve_stack(assembly: &mut String, bytes: i32) {
+    emit_line(assembly, &format!("addi sp, sp, -{bytes}"));
+}
+
+fn release_stack(assembly: &mut String, bytes: i32) {
+    emit_line(assembly, &format!("addi sp, sp, {bytes}"));
+}
+
+fn slot_offset(value: ValueId) -> i32 {
+    value.0 as i32 * SLOT_SIZE
+}
+
+fn frame_size(function: &Function) -> i32 {
+    // ir has already calculated all the required slots
+    round_up_to_16(function.values.len() as i32 * SLOT_SIZE) + 16
+}
+
+fn load_operand(operand: &Operand, assembly: &mut String, register: &str) {
+    match operand {
+        Operand::Value(value) => {
+            emit_line(
+                assembly,
+                &format!("ld {register}, {}(s0)", slot_offset(*value)),
+            );
+        }
+        Operand::Int(value) => {
+            emit_line(assembly, &format!("li {register}, {value}"));
+        }
+    }
+}
+
+fn emit_function(function: &Function, assembly: &mut String) -> Result<(), CodegenError> {
+    let total_size = frame_size(function);
+
+    emit_function_header(assembly, &function.name);
+
+    reserve_stack(assembly, total_size);
+    // store return address and frame pointer into the stack
+    emit_line(assembly, &format!("sd ra, {}(sp)", total_size - 8));
+    emit_line(assembly, &format!("sd s0, {}(sp)", total_size - 16));
+    // update sp to s0
+    emit_frame_pointer(assembly);
+
+    // for each of the params, if this is called, then
+    // all the arguments have already been evaluated on the a0-a7 since there are
+    // only up to 8 now
+    assert!(
+        function.params.len() <= 8,
+        "only up to 8 parameters for now"
+    );
+    // take each of them and store them onto the stack, space is already given from total_size
+    for (i, &(_, param)) in function.params.iter().enumerate() {
+        emit_line(assembly, &format!("sd a{i}, {}(s0)", slot_offset(param)));
+    }
+
+    for (index, block) in function.blocks.iter().enumerate() {
+        // each block gets their own label
+        emit_label(assembly, &format!(".L{}_bb{index}", function.name));
+        for instruction in &block.instructions {
+            emit_instruction(instruction, assembly);
+        }
+        // each block must have a terminator
+        let terminator = block
+            .terminator
+            .as_ref()
+            .expect("internal compiler error: unterminated block");
+        emit_terminator(terminator, function, assembly);
+    }
+
+    // emit label for the end of the function
+    emit_label(assembly, &format!(".L{}_end", function.name));
+    // restores the ra and s0 that we stored at the start
+    emit_line(assembly, &format!("ld s0, {}(sp)", total_size - 16));
+    emit_line(assembly, &format!("ld ra, {}(sp)", total_size - 8));
+    // undo the reserved space
+    release_stack(assembly, total_size);
+
+    // return to the return address that is just restored
+    emit_line(assembly, "ret");
+
+    // line break per function for my own sanity
+    assembly.push('\n');
+    Ok(())
+}
+
+fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
+    match instruction {
+        Instruction::Const { dst, value, .. } => {
+            // store the literal value to a scratch register then move it to the result slot
+            emit_line(assembly, &format!("li t0, {value}"));
+            emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
+        }
+        Instruction::Alloca { .. } => {
+            // every value has a slot so this does nothing
+        }
+        Instruction::Load { .. }
+        | Instruction::Store { .. }
+        | Instruction::Copy { .. }
+        | Instruction::Unary { .. }
+        | Instruction::Binary { .. }
+        | Instruction::Call { .. } => todo!("instruction codegen"),
+    }
+}
+
+fn emit_terminator(terminator: &Terminator, function: &Function, assembly: &mut String) {
+    match terminator {
+        Terminator::Return(Some(operand)) => {
+            load_operand(operand, assembly, "a0");
+            emit_line(assembly, &format!("j .L{}_end", function.name));
+        }
+        Terminator::Return(None) => {
+            emit_line(assembly, &format!("j .L{}_end", function.name));
+        }
+        Terminator::Jump(_) | Terminator::CondBr { .. } => todo!("control flow codegen"),
+    }
 }
