@@ -73,6 +73,20 @@ fn load_operand(operand: &Operand, assembly: &mut String, register: &str) {
     }
 }
 
+fn load_address(operand: &Operand, assembly: &mut String, register: &str) {
+    match operand {
+        Operand::Value(value) => {
+            emit_line(
+                assembly,
+                &format!("addi {register}, s0, {}", slot_offset(*value)),
+            );
+        }
+        Operand::Int(value) => {
+            emit_line(assembly, &format!("li {register}, {value}"));
+        }
+    }
+}
+
 fn emit_function(function: &Function, assembly: &mut String) -> Result<(), CodegenError> {
     let total_size = frame_size(function);
 
@@ -137,12 +151,60 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
         Instruction::Alloca { .. } => {
             // every value has a slot so this does nothing
         }
-        Instruction::Load { .. }
-        | Instruction::Store { .. }
-        | Instruction::Copy { .. }
-        | Instruction::Unary { .. }
-        | Instruction::Binary { .. }
-        | Instruction::Call { .. } => todo!("instruction codegen"),
+        Instruction::Binary {
+            dst,
+            op,
+            lhs,
+            rhs,
+            ty: _ty,
+        } => {
+            // move lhs and rhs into temps
+            load_operand(lhs, assembly, "t0");
+            load_operand(rhs, assembly, "t1");
+            match op {
+                crate::BinaryOp::Add => {
+                    emit_line(assembly, "add t0, t0, t1");
+                }
+                crate::BinaryOp::Subtract => todo!(),
+                crate::BinaryOp::Multiply => todo!(),
+                crate::BinaryOp::Divide => todo!(),
+                crate::BinaryOp::Modulo => todo!(),
+                crate::BinaryOp::Equal => todo!(),
+                crate::BinaryOp::NotEqual => todo!(),
+                crate::BinaryOp::Less => todo!(),
+                crate::BinaryOp::LessEqual => todo!(),
+                crate::BinaryOp::Greater => todo!(),
+                crate::BinaryOp::GreaterEqual => todo!(),
+                crate::BinaryOp::And => todo!(),
+                crate::BinaryOp::Or => todo!(),
+                crate::BinaryOp::BitAnd => todo!(),
+                crate::BinaryOp::BitOr => todo!(),
+                crate::BinaryOp::BitXor => todo!(),
+                crate::BinaryOp::ShiftLeft => todo!(),
+                crate::BinaryOp::ShiftRight => todo!(),
+            }
+            emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
+        }
+        Instruction::Store {
+            addr,
+            value,
+            ty: _ty,
+        } => {
+            // this puts the address to be stored into t0
+            load_address(addr, assembly, "t0");
+            load_operand(value, assembly, "t1");
+            emit_line(assembly, "sd t1, 0(t0)");
+        }
+        Instruction::Load { dst, addr, ty: _ty } => {
+            // read from addr and put it into dst
+            load_address(addr, assembly, "t0");
+            // put the value from the addr into t0
+            emit_line(assembly, "ld t0, 0(t0)");
+            emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
+        }
+        Instruction::Copy { .. } | Instruction::Unary { .. } | Instruction::Call { .. } => {
+            todo!("instruction codegen")
+        }
     }
 }
 
