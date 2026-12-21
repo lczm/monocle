@@ -112,7 +112,8 @@ fn run_program(file: &Path) -> miette::Result<()> {
     let tokens = monocle::lex(&source)?;
     let program = monocle::parse(tokens, &source)?;
     monocle::analyze(&program, &source)?;
-    let assembly = monocle::ast_codegen(program)?;
+    let module = monocle::lower::lower(&program).expect("internal compiler error");
+    let assembly = monocle::codegen(&module)?;
 
     // write it out to a file and link it separately
     fs::write(OUT_ASM, &assembly)
