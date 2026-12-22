@@ -247,8 +247,30 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
             emit_line(assembly, "ld t0, 0(t0)");
             emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
         }
+        Instruction::Unary {
+            dst,
+            op,
+            src,
+            ty: _ty,
+        } => {
+            load_operand(src, assembly, "t0");
+            match op {
+                // plus does nothing, +x is x
+                crate::UnaryOp::Plus => {}
+                crate::UnaryOp::Minus => {
+                    emit_line(assembly, "neg t0, t0");
+                }
+                crate::UnaryOp::Not => {
+                    emit_line(assembly, "seqz t0, t0");
+                }
+                crate::UnaryOp::BitNot => {
+                    emit_line(assembly, "not t0, t0");
+                }
+            }
+            emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
+        }
         // do when lower emits these IRs
-        Instruction::Copy { .. } | Instruction::Unary { .. } | Instruction::Call { .. } => {
+        Instruction::Copy { .. } | Instruction::Call { .. } => {
             todo!("instruction codegen")
         }
     }
