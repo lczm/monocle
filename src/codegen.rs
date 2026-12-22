@@ -273,9 +273,22 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
             load_operand(src, assembly, "t0");
             emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
         }
-        // do when lower emits these IRs
-        Instruction::Call { .. } => {
-            todo!("instruction codegen")
+        Instruction::Call {
+            dst,
+            callee,
+            args,
+            return_ty: _ty,
+        } => {
+            for (i, arg) in args.iter().enumerate() {
+                load_operand(arg, assembly, &format!("a{i}"));
+            }
+
+            emit_line(assembly, &format!("call {callee}"));
+
+            // if the call produces a result
+            if let Some(dst) = dst {
+                emit_line(assembly, &format!("sd a0, {}(s0)", slot_offset(*dst)));
+            }
         }
     }
 }
