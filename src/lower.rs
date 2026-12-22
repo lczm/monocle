@@ -183,7 +183,19 @@ impl AstLowerer {
                 });
                 Ok(Operand::Value(dst))
             }
-            Expr::Unary { .. } | Expr::Assign(..) | Expr::Call(..) => {
+            Expr::Unary { op, operand } => {
+                let ty = Type::Long;
+                let src = self.lower_expr(operand)?;
+                let dst = self.builder.temp(ty);
+                self.builder.push(Instruction::Unary {
+                    dst,
+                    op: *op,
+                    src,
+                    ty,
+                });
+                Ok(Operand::Value(dst))
+            }
+            Expr::Assign(..) | Expr::Call(..) => {
                 todo!("todo")
             }
         }
