@@ -269,8 +269,12 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
             }
             emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
         }
+        Instruction::Copy { dst, src, ty: _ty } => {
+            load_operand(src, assembly, "t0");
+            emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
+        }
         // do when lower emits these IRs
-        Instruction::Copy { .. } | Instruction::Call { .. } => {
+        Instruction::Call { .. } => {
             todo!("instruction codegen")
         }
     }
