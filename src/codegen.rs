@@ -165,23 +165,58 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
                 crate::BinaryOp::Add => {
                     emit_line(assembly, "add t0, t0, t1");
                 }
-                crate::BinaryOp::Subtract => todo!(),
-                crate::BinaryOp::Multiply => todo!(),
-                crate::BinaryOp::Divide => todo!(),
-                crate::BinaryOp::Modulo => todo!(),
-                crate::BinaryOp::Equal => todo!(),
-                crate::BinaryOp::NotEqual => todo!(),
-                crate::BinaryOp::Less => todo!(),
-                crate::BinaryOp::LessEqual => todo!(),
-                crate::BinaryOp::Greater => todo!(),
-                crate::BinaryOp::GreaterEqual => todo!(),
-                crate::BinaryOp::And => todo!(),
-                crate::BinaryOp::Or => todo!(),
+                crate::BinaryOp::Subtract => {
+                    emit_line(assembly, "sub t0, t0, t1");
+                }
+                crate::BinaryOp::Multiply => {
+                    emit_line(assembly, "mul t0, t0, t1");
+                }
+                crate::BinaryOp::Divide => {
+                    emit_line(assembly, "div t0, t0, t1");
+                }
+                crate::BinaryOp::Modulo => {
+                    emit_line(assembly, "rem t0, t0, t1");
+                }
+                // lhs == rhs is !(lhs ^ rhs) which is !(t0 ^ t1)
+                crate::BinaryOp::Equal => {
+                    emit_line(assembly, "xor t0, t0, t1");
+                    emit_line(assembly, "seqz t0, t0");
+                }
+                // lhs != rhs is (lhs ^ rhs) which is (t0 ^ t1)
+                crate::BinaryOp::NotEqual => {
+                    emit_line(assembly, "xor t0, t0, t1");
+                    emit_line(assembly, "snez t0, t0");
+                }
+                crate::BinaryOp::Less => {
+                    // lhs(t0) < rhs(t1)
+                    emit_line(assembly, "slt t0, t0, t1");
+                }
+                crate::BinaryOp::LessEqual => {
+                    // lhs(t0) <= rhs(t1) =
+                    // !(lhs(t0) > rhs(t1)) =
+                    // !(rhs(t1) < lhs(t0))
+                    emit_line(assembly, "slt t0, t1, t0");
+                    emit_line(assembly, "xori t0, t0, 1");
+                }
+                crate::BinaryOp::Greater => {
+                    // lhs (t0) > rhs(t1) which is just rhs(t1) < lhs(t0)
+                    emit_line(assembly, "slt t0, t1, t0");
+                }
+                crate::BinaryOp::GreaterEqual => {
+                    // lhs (t0) >= rhs(t1) =
+                    // !(lhs(t0) < rhs(t1))
+                    emit_line(assembly, "slt t0, t0, t1");
+                    emit_line(assembly, "xori t0, t0, 1");
+                }
                 crate::BinaryOp::BitAnd => todo!(),
                 crate::BinaryOp::BitOr => todo!(),
                 crate::BinaryOp::BitXor => todo!(),
                 crate::BinaryOp::ShiftLeft => todo!(),
                 crate::BinaryOp::ShiftRight => todo!(),
+                // these should be removed during lowering
+                crate::BinaryOp::And | crate::BinaryOp::Or => {
+                    unreachable!()
+                }
             }
             emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
         }
