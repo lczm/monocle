@@ -208,11 +208,21 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
                     emit_line(assembly, "slt t0, t0, t1");
                     emit_line(assembly, "xori t0, t0, 1");
                 }
-                crate::BinaryOp::BitAnd => todo!(),
-                crate::BinaryOp::BitOr => todo!(),
-                crate::BinaryOp::BitXor => todo!(),
-                crate::BinaryOp::ShiftLeft => todo!(),
-                crate::BinaryOp::ShiftRight => todo!(),
+                crate::BinaryOp::BitAnd => {
+                    emit_line(assembly, "and t0, t0, t1");
+                }
+                crate::BinaryOp::BitOr => {
+                    emit_line(assembly, "or t0, t0, t1");
+                }
+                crate::BinaryOp::BitXor => {
+                    emit_line(assembly, "xor t0, t0, t1");
+                }
+                crate::BinaryOp::ShiftLeft => {
+                    emit_line(assembly, "sll t0, t0, t1");
+                }
+                crate::BinaryOp::ShiftRight => {
+                    emit_line(assembly, "sra t0, t0, t1");
+                }
                 // these should be removed during lowering
                 crate::BinaryOp::And | crate::BinaryOp::Or => {
                     unreachable!()
@@ -237,6 +247,7 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
             emit_line(assembly, "ld t0, 0(t0)");
             emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
         }
+        // do when lower emits these IRs
         Instruction::Copy { .. } | Instruction::Unary { .. } | Instruction::Call { .. } => {
             todo!("instruction codegen")
         }
