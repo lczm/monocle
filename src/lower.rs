@@ -185,17 +185,28 @@ impl AstLowerer {
             }
             Expr::Unary { op, operand } => {
                 let ty = Type::Long;
-                let src = self.lower_expr(operand)?;
+                let rhs = self.lower_expr(operand)?;
                 let dst = self.builder.temp(ty);
                 self.builder.push(Instruction::Unary {
                     dst,
                     op: *op,
-                    src,
+                    src: rhs,
                     ty,
                 });
                 Ok(Operand::Value(dst))
             }
-            Expr::Assign(..) | Expr::Call(..) => {
+            Expr::Assign(identifier, rhs) => {
+                let rhs = self.lower_expr(rhs)?;
+                let (slot, ty) = self.lookup(&identifier.name);
+                self.builder.push(Instruction::Store {
+                    addr: Operand::Value(slot),
+                    value: rhs,
+                    ty,
+                });
+                // assignment produces the rhs value
+                Ok(rhs)
+            }
+            Expr::Call(..) => {
                 todo!("todo")
             }
         }
