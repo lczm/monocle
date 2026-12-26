@@ -145,18 +145,21 @@ impl AstLowerer {
                 let else_block = self.builder.new_block("if_else");
                 let end_block = self.builder.new_block("if_end");
 
+                // set the terminator for the entire block itself
                 self.builder.set_term(Terminator::CondBr {
                     cond,
                     then_block,
                     else_block,
                 });
 
+                // switch to the then block and set terminator to jump to if_end
                 self.builder.switch_to(then_block);
                 self.lower_statement(then)?;
                 if !self.builder.is_terminated() {
                     self.builder.set_term(Terminator::Jump(end_block));
                 }
 
+                // switch to the else block and set terminator to jump to if_end
                 self.builder.switch_to(else_block);
                 if let Some(else_stmt) = else_stmt {
                     self.lower_statement(else_stmt)?;
@@ -168,10 +171,36 @@ impl AstLowerer {
                 self.builder.switch_to(end_block);
                 Ok(())
             }
-            Statement::While { .. }
-            | Statement::For { .. }
-            | Statement::Break
-            | Statement::Continue => todo!("statement lowering"),
+            Statement::While { condition, body } => {
+                let cond_block = self.builder.new_block("while_cond");
+                let body_block = self.builder.new_block("while_body");
+                let end_block = self.builder.new_block("while_end");
+
+                // at the start of the while condition, jump to the condition block
+                self.builder.set_term(Terminator::Jump(cond_block));
+
+                // lower it and set terminator to either go to the body or end if condition is falsey
+                self.builder.switch_to(cond_block);
+                let cond = self.lower_expr(condition)?;
+                self.builder.set_term(Terminator::CondBr {
+                    cond,
+                    then_block: body_block,
+                    else_block: end_block,
+                });
+
+                // body block
+                self.builder.switch_to(body_block);
+                self.lower_statement(body)?;
+                if !self.builder.is_terminated() {
+                    self.builder.set_term(Terminator::Jump(cond_block));
+                }
+
+                self.builder.switch_to(end_block);
+                Ok(())
+            }
+            Statement::For { .. } | Statement::Break | Statement::Continue => {
+                todo!("statement lowering")
+            }
         }
     }
 
