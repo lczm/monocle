@@ -302,6 +302,26 @@ fn emit_terminator(terminator: &Terminator, function: &Function, assembly: &mut 
         Terminator::Return(None) => {
             emit_line(assembly, &format!("j .L{}_end", function.name));
         }
-        Terminator::Jump(_) | Terminator::CondBr { .. } => todo!("control flow codegen"),
+        Terminator::Jump(block_id) => {
+            emit_line(assembly, &format!("j .L{}_bb{}", function.name, block_id.0));
+        }
+        Terminator::CondBr {
+            cond,
+            then_block,
+            else_block,
+        } => {
+            // load the cond to t0
+            load_operand(cond, assembly, "t0");
+            // branch to else if cond == 0
+            emit_line(
+                assembly,
+                &format!("beqz t0, .L{}_bb{}", function.name, else_block.0),
+            );
+            // otherwise fall through to then
+            emit_line(
+                assembly,
+                &format!("j .L{}_bb{}", function.name, then_block.0),
+            );
+        }
     }
 }
