@@ -352,8 +352,21 @@ impl AstLowerer {
                 // assignment produces the rhs value
                 Ok(rhs)
             }
-            Expr::Call(..) => {
-                todo!("todo")
+            Expr::Call(callee, args) => {
+                let mut lowered_args = Vec::new();
+                for arg in args {
+                    lowered_args.push(self.lower_expr(arg)?);
+                }
+
+                let ty = Type::Long;
+                let dst = self.builder.temp(ty);
+                self.builder.push(Instruction::Call {
+                    dst: Some(dst),
+                    callee: callee.name.clone(),
+                    args: lowered_args,
+                    return_ty: ty,
+                });
+                Ok(Operand::Value(dst))
             }
         }
     }
