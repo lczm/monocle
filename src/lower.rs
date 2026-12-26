@@ -215,6 +215,59 @@ impl AstLowerer {
                 self.builder.switch_to(end_block);
                 Ok(())
             }
+            Statement::For {
+                init,
+                condition,
+                update,
+                body,
+            } => {
+                // init runs only once
+                if let Some(init) = init {
+                    self.lower_statement(init)?;
+                }
+
+                let cond_block = self.builder.new_block("for_cond");
+                let body_block = self.builder.new_block("for_body");
+                let update_block = self.builder.new_block("for_update");
+                let end_block = self.builder.new_block("for_end");
+
+                self.builder.set_term(Terminator::Jump(cond_block));
+                self.builder.switch_to(cond_block);
+                // if condition exists, then create condition block, otherwise jump to body
+                if let Some(condition) = condition {
+                    let cond = self.lower_expr(condition)?;
+                    self.builder.set_term(Terminator::CondBr {
+                        cond,
+                        then_block: body_block,
+                        else_block: end_block,
+                    });
+                } else {
+                    self.builder.set_term(Terminator::Jump(body_block));
+                }
+
+                self.builder.switch_to(body_block);
+                self.loops.push(LoopTargets {
+                    break_to: end_block,
+                    continue_to: update_block,
+                });
+                self.lower_statement(body)?;
+                self.loops.pop();
+                // if no returns in the middle of block, then run the update init
+                // like the typical i++
+                if !self.builder.is_terminated() {
+                    self.builder.set_term(Terminator::Jump(update_block));
+                }
+
+                self.builder.switch_to(update_block);
+                if let Some(update) = update {
+                    self.lower_expr(update)?;
+                }
+                // jump back to condition, if its false, then the condition block will jump to end
+                self.builder.set_term(Terminator::Jump(cond_block));
+
+                self.builder.switch_to(end_block);
+                Ok(())
+            }
             Statement::Break => {
                 let break_target = self
                     .loops
@@ -232,9 +285,6 @@ impl AstLowerer {
                     .continue_to;
                 self.builder.set_term(Terminator::Jump(continue_target));
                 Ok(())
-            }
-            Statement::For { .. } => {
-                todo!("statement lowering")
             }
         }
     }
