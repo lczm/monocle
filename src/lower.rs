@@ -2,7 +2,10 @@ use std::collections::HashMap;
 
 use crate::{
     Expr, Program, Statement, Type,
-    ir::{Function, FunctionBuilder, Instruction, IrError, Module, Operand, Terminator, ValueId},
+    ir::{
+        BlockId, Function, FunctionBuilder, Instruction, IrError, Module, Operand, Terminator,
+        ValueId,
+    },
     parser,
 };
 
@@ -34,6 +37,7 @@ fn lower_function(function: &parser::Function) -> Result<Function, IrError> {
             lower_type(function.return_type),
         ),
         scopes: vec![HashMap::new()],
+        loops: vec![],
     };
 
     let params = lowerer.builder.params().to_vec();
@@ -73,9 +77,15 @@ fn lower_function(function: &parser::Function) -> Result<Function, IrError> {
     lowerer.builder.finish()
 }
 
+struct LoopTargets {
+    break_to: BlockId,
+    continue_to: BlockId,
+}
+
 struct AstLowerer {
     builder: FunctionBuilder,
     scopes: Vec<HashMap<String, (ValueId, Type)>>,
+    loops: Vec<LoopTargets>,
 }
 
 impl AstLowerer {
@@ -190,7 +200,14 @@ impl AstLowerer {
 
                 // body block
                 self.builder.switch_to(body_block);
+                // break in loop -> go to end
+                // continue in loop -> go to startk
+                self.loops.push(LoopTargets {
+                    break_to: end_block,
+                    continue_to: cond_block,
+                });
                 self.lower_statement(body)?;
+                self.loops.pop();
                 if !self.builder.is_terminated() {
                     self.builder.set_term(Terminator::Jump(cond_block));
                 }
@@ -198,7 +215,25 @@ impl AstLowerer {
                 self.builder.switch_to(end_block);
                 Ok(())
             }
-            Statement::For { .. } | Statement::Break | Statement::Continue => {
+            Statement::Break => {
+                let break_target = self
+                    .loops
+                    .last()
+                    .expect("break outside loop passed analysis")
+                    .break_to;
+                self.builder.set_term(Terminator::Jump(break_target));
+                Ok(())
+            }
+            Statement::Continue => {
+                let continue_target = self
+                    .loops
+                    .last()
+                    .expect("continue outside loop passed analysis")
+                    .continue_to;
+                self.builder.set_term(Terminator::Jump(continue_target));
+                Ok(())
+            }
+            Statement::For { .. } => {
                 todo!("statement lowering")
             }
         }
