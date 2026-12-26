@@ -135,8 +135,40 @@ impl AstLowerer {
                 });
                 Ok(())
             }
-            Statement::If { .. }
-            | Statement::While { .. }
+            Statement::If {
+                condition,
+                then,
+                else_stmt,
+            } => {
+                let cond = self.lower_expr(condition)?;
+                let then_block = self.builder.new_block("if_then");
+                let else_block = self.builder.new_block("if_else");
+                let end_block = self.builder.new_block("if_end");
+
+                self.builder.set_term(Terminator::CondBr {
+                    cond,
+                    then_block,
+                    else_block,
+                });
+
+                self.builder.switch_to(then_block);
+                self.lower_statement(then)?;
+                if !self.builder.is_terminated() {
+                    self.builder.set_term(Terminator::Jump(end_block));
+                }
+
+                self.builder.switch_to(else_block);
+                if let Some(else_stmt) = else_stmt {
+                    self.lower_statement(else_stmt)?;
+                }
+                if !self.builder.is_terminated() {
+                    self.builder.set_term(Terminator::Jump(end_block));
+                }
+
+                self.builder.switch_to(end_block);
+                Ok(())
+            }
+            Statement::While { .. }
             | Statement::For { .. }
             | Statement::Break
             | Statement::Continue => todo!("statement lowering"),
