@@ -9,7 +9,7 @@ parse:
 run:
 	cargo run -- -r $(word 2,$(MAKECMDGOALS))
 test:
-	cargo test
+	cargo test -- --nocapture --test-threads=1
 lint:
 	cargo clippy --all-targets --all-features -- -D warnings
 
