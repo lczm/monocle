@@ -463,3 +463,6 @@ impl AstLowerer {
             .expect("undefined variable passed analysis")
     }
 }
+
+#[cfg(test)]
+mod tests;
