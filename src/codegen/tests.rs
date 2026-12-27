@@ -1,0 +1,164 @@
+use super::*;
+use crate::Type;
+use crate::ir::FunctionBuilder;
+
+fn asm_lines(asm: &str) -> Vec<&str> {
+    asm.lines().map(str::trim).collect()
+}
+
+fn assert_asm(asm: &str, expected: &[&str]) {
+    let lines = asm_lines(asm);
+    let mut start = 0;
+    for expected_line in expected {
+        let found = lines[start..]
+            .iter()
+            .position(|line| line == expected_line)
+            .unwrap_or_else(|| {
+                panic!(
+                    "expected line `{expected_line}` in order; got:\n{}",
+                    lines.join("\n")
+                )
+            });
+        start += found + 1;
+    }
+}
+
+fn build_asm(params: &[Type], build: impl FnOnce(&mut FunctionBuilder)) -> String {
+    let mut builder = FunctionBuilder::new("f", params, Type::Long);
+    build(&mut builder);
+    if !builder.is_terminated() {
+        builder.set_term(Terminator::Return(None));
+    }
+    codegen(&Module {
+        functions: vec![builder.finish().unwrap()],
+    })
+    .unwrap()
+}
+
+fn function_with_values(value_count: usize) -> Function {
+    let mut builder = FunctionBuilder::new("f", &[], Type::Long);
+    for _ in 0..value_count {
+        builder.temp(Type::Long);
+    }
+    builder.set_term(Terminator::Return(None));
+    builder.finish().unwrap()
+}
+
+#[test]
+fn terminators_emit_expected_branches() {
+    let jump = build_asm(&[], |b| {
+        let target = b.new_block("target");
+        b.set_term(Terminator::Jump(target));
+        b.switch_to(target);
+    });
+    assert_asm(&jump, &["j .Lf_bb1"]);
+
+    let cond = build_asm(&[], |b| {
+        let cond = b.temp(Type::Long);
+        let then_block = b.new_block("then");
+        let else_block = b.new_block("else");
+        b.set_term(Terminator::CondBr {
+            cond: Operand::Value(cond),
+            then_block,
+            else_block,
+        });
+        b.switch_to(then_block);
+        b.set_term(Terminator::Return(None));
+        b.switch_to(else_block);
+        b.set_term(Terminator::Return(None));
+    });
+    assert_asm(&cond, &["ld t0, 0(s0)", "beqz t0, .Lf_bb2", "j .Lf_bb1"]);
+
+    let ret = build_asm(&[], |b| {
+        let value = b.temp(Type::Long);
+        b.set_term(Terminator::Return(Some(Operand::Value(value))));
+    });
+    assert_asm(&ret, &["ld a0, 0(s0)", "j .Lf_end"]);
+
+    let ret_none = build_asm(&[], |_| {});
+    assert_asm(&ret_none, &["j .Lf_end"]);
+    assert!(!asm_lines(&ret_none).contains(&"ld a0, 0(s0)"));
+}
+
+#[test]
+fn call_emits_abi_args_and_stores_the_result() {
+    let with_dst = build_asm(&[], |b| {
+        let result = b.temp(Type::Long);
+        let arg = b.temp(Type::Long);
+        b.push(Instruction::Call {
+            dst: Some(result),
+            callee: "foo".to_string(),
+            args: vec![Operand::Value(arg), Operand::Int(42)],
+            return_ty: Type::Long,
+        });
+        b.set_term(Terminator::Return(Some(Operand::Value(result))));
+    });
+    assert_asm(
+        &with_dst,
+        &["ld a0, 8(s0)", "li a1, 42", "call foo", "sd a0, 0(s0)"],
+    );
+
+    let no_dst = build_asm(&[], |b| {
+        b.push(Instruction::Call {
+            dst: None,
+            callee: "bar".to_string(),
+            args: vec![],
+            return_ty: Type::Long,
+        });
+    });
+    assert_asm(&no_dst, &["call bar"]);
+    assert!(
+        !asm_lines(&no_dst)
+            .iter()
+            .any(|line| line.starts_with("sd a0"))
+    );
+}
+
+#[test]
+fn frame_layout_reserves_aligned_space_and_saves_ra_s0() {
+    let two = function_with_values(2);
+    assert_eq!(frame_size(&two), 32);
+
+    // 24 bytes of slots rounds up to 32, then 16 for ra/s0
+    let three = function_with_values(3);
+    assert_eq!(frame_size(&three), 48);
+
+    let asm = codegen(&Module {
+        functions: vec![two],
+    })
+    .unwrap();
+    assert_asm(
+        &asm,
+        &[
+            "addi sp, sp, -32",
+            "sd ra, 24(sp)",
+            "sd s0, 16(sp)",
+            "mv s0, sp",
+        ],
+    );
+    assert_asm(
+        &asm,
+        &["ld s0, 16(sp)", "ld ra, 24(sp)", "addi sp, sp, 32", "ret"],
+    );
+}
+
+#[test]
+fn params_are_spilled_and_load_store_use_s0_addresses() {
+    let asm = build_asm(&[Type::Long, Type::Long], |b| {
+        let loaded = b.temp(Type::Long);
+        let slot = b.temp(Type::Long);
+        b.push(Instruction::Load {
+            dst: loaded,
+            addr: Operand::Value(slot),
+            ty: Type::Long,
+        });
+        b.push(Instruction::Store {
+            addr: Operand::Value(slot),
+            value: Operand::Value(loaded),
+            ty: Type::Long,
+        });
+    });
+    assert_asm(&asm, &["sd a0, 0(s0)", "sd a1, 8(s0)"]);
+    assert_asm(&asm, &["addi t0, s0, 24", "ld t0, 0(t0)", "sd t0, 16(s0)"]);
+    assert_asm(&asm, &["addi t0, s0, 24", "ld t1, 16(s0)", "sd t1, 0(t0)"]);
+}

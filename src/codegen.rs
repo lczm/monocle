@@ -325,3 +325,6 @@ fn emit_terminator(terminator: &Terminator, function: &Function, assembly: &mut 
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
