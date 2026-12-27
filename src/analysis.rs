@@ -25,6 +25,15 @@ pub(crate) fn analyze(program: &Program, source: &str) -> Result<(), AnalysisErr
                 name: function.name.name.clone(),
             });
         }
+        // temporary for now
+        if function.params.len() > 8 {
+            return Err(AnalysisError::TooManyParams {
+                src: NamedSource::new("input", source.to_string()),
+                span: function.name.span,
+                name: function.name.name.clone(),
+                count: function.params.len(),
+            });
+        }
     }
 
     for function in &program.functions {

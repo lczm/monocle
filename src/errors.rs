@@ -106,6 +106,20 @@ pub enum AnalysisError {
         actual: usize,
     },
 
+    #[error("function `{name}` has {count} parameters, but only 8 are supported")]
+    #[diagnostic(
+        code(monocle::too_many_params),
+        help("Pass at most 8 parameters until stack arguments exist")
+    )]
+    TooManyParams {
+        #[source_code]
+        src: NamedSource<String>,
+        #[label("This function has too many parameters")]
+        span: SourceSpan,
+        name: String,
+        count: usize,
+    },
+
     #[error("`{keyword}` used outside a loop")]
     #[diagnostic(
         code(monocle::loop_control_outside_loop),
