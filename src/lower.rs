@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::{
-    Expr, Program, Statement, Type,
+    BinaryOp, Expr, Program, Statement, Type, UnaryOp,
     ir::{
         BlockId, Function, FunctionBuilder, Instruction, IrError, Module, Operand, Terminator,
         ValueId,
@@ -313,7 +313,7 @@ impl AstLowerer {
             }
             Expr::Binary { op, lhs, rhs } => {
                 if matches!(op, parser::BinaryOp::And | parser::BinaryOp::Or) {
-                    todo!("short circuit")
+                    return self.lower_short_circuit(*op, lhs, rhs);
                 }
 
                 let lhs = self.lower_expr(lhs)?;
@@ -369,6 +369,89 @@ impl AstLowerer {
                 Ok(Operand::Value(dst))
             }
         }
+    }
+
+    fn lower_short_circuit(
+        &mut self,
+        op: parser::BinaryOp,
+        lhs: &Expr,
+        rhs: &Expr,
+    ) -> Result<Operand, IrError> {
+        let ty = Type::Long;
+        let result = self.builder.temp(ty);
+
+        // lower lhs first
+        let lhs_value = self.lower_expr(lhs)?;
+
+        let rhs_block = self.builder.new_block("logic_rhs");
+        // short block is to skip rhs when we can to shortcircuit
+        let short_block = self.builder.new_block("logic_short");
+        let done_block = self.builder.new_block("logic_done");
+
+        // need rhs when lhs is true for &&
+        // need rhs when lhs is false for ||
+        let is_and = matches!(op, BinaryOp::And); // &&
+        let (then_block, else_block) = if is_and {
+            (rhs_block, short_block)
+        } else {
+            // ||
+            (short_block, rhs_block)
+        };
+        let short_const = if is_and { 0 } else { 1 };
+        self.builder.set_term(Terminator::CondBr {
+            cond: lhs_value,
+            then_block,
+            else_block,
+        });
+
+        // result for the short block is either 0(&&) or 1(||)
+        // 0 (&&) because if && jumps to short it means lhs is false
+        // 1 (||) because if || jumps to short it means lhs is true
+        self.builder.switch_to(short_block);
+        let short_value = self.builder.temp(ty);
+        self.builder.push(Instruction::Const {
+            dst: short_value,
+            value: short_const,
+            ty,
+        });
+        self.builder.push(Instruction::Copy {
+            dst: result,
+            src: Operand::Value(short_value),
+            ty,
+        });
+        self.builder.set_term(Terminator::Jump(done_block));
+
+        // in the case that we cannot short circuit, we have to evaluate rhs
+        self.builder.switch_to(rhs_block);
+        // rhs need to evaluate to 0 or 1
+        // any nonzero needs to be normalized to 1 via (!(!x))
+        let rhs_value = self.lower_expr(rhs)?;
+
+        let once = self.builder.temp(ty);
+        self.builder.push(Instruction::Unary {
+            dst: once,
+            op: UnaryOp::Not,
+            src: rhs_value,
+            ty,
+        });
+        let twice = self.builder.temp(ty);
+        self.builder.push(Instruction::Unary {
+            dst: twice,
+            op: UnaryOp::Not,
+            src: Operand::Value(once),
+            ty,
+        });
+
+        // then copy the value out into the result
+        self.builder.push(Instruction::Copy {
+            dst: result,
+            src: Operand::Value(twice),
+            ty,
+        });
+        self.builder.set_term(Terminator::Jump(done_block));
+
+        self.builder.switch_to(done_block);
+        Ok(Operand::Value(result))
     }
 
     fn lookup(&self, name: &str) -> (ValueId, Type) {
