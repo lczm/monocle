@@ -53,7 +53,7 @@ fn lower_function(
         lowerer.scopes[0].insert(identifier.name.clone(), (slot, ty));
     }
 
-    // lower the body of the functoin
+    // lower the body of the function
     lowerer.lower_statements(&function.body)?;
 
     // if it does not include a return, we hardcode a return 0 for now
@@ -290,7 +290,7 @@ impl AstLowerer {
     fn lower_expr(&mut self, expr: &Expr) -> Result<Operand, IrError> {
         match expr {
             Expr::Integer(value) => {
-                let ty = Type::Int;
+                let ty = self.expr_type(expr);
                 let dst = self.builder.temp(ty);
                 self.builder.push(Instruction::Const {
                     dst,
@@ -356,7 +356,7 @@ impl AstLowerer {
                     lowered_args.push(self.lower_expr(arg)?);
                 }
 
-                // use the return type of the fucntion as what the call will return
+                // use the return type of the function as what the call will return
                 let ty = self.expr_type(expr);
                 let dst = self.builder.temp(ty);
                 self.builder.push(Instruction::Call {
@@ -464,7 +464,16 @@ impl AstLowerer {
 
     fn expr_type(&self, expr: &Expr) -> Type {
         match expr {
-            Expr::Integer(_) => Type::Int,
+            // if the literal doesn't fit in an integer, then put it into long
+            // e.g. `4294967295 > 0` is true in C: the literal is long, so it's
+            // read with ld, but if its typed int then it would be read with lw
+            Expr::Integer(value) => {
+                if *value > i32::MAX as i64 {
+                    Type::Long
+                } else {
+                    Type::Int
+                }
+            }
             Expr::Variable(identifier) => self.lookup(&identifier.name).1,
             Expr::Assign(identifier, _) => self.lookup(&identifier.name).1,
             Expr::Call(identifier, _) => self.function_returns[&identifier.name],
