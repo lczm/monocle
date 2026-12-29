@@ -347,8 +347,15 @@ impl AstLowerer {
                     value: rhs,
                     ty,
                 });
-                // assignment produces the rhs value
-                Ok(rhs)
+                // the value of an assignment expr is the stored value
+                // but converted to the lhs type (ty) via identifier lookup
+                let dst = self.builder.temp(ty);
+                self.builder.push(Instruction::Load {
+                    dst,
+                    addr: Operand::Value(slot),
+                    ty,
+                });
+                Ok(Operand::Value(dst))
             }
             Expr::Call(callee, args) => {
                 let mut lowered_args = Vec::new();
