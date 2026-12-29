@@ -132,6 +132,16 @@ pub enum BinaryOp {
     ShiftRight,
 }
 
+impl Type {
+    pub fn size(self) -> usize {
+        match self {
+            Type::Char => 1,
+            Type::Int => 4,
+            Type::Long => 8,
+        }
+    }
+}
+
 pub(crate) struct Parser<'a> {
     iter: Peekable<IntoIter<Token>>,
     src: &'a str,
@@ -668,6 +678,7 @@ impl<'a> Parser<'a> {
 
 fn type_for_token(kind: &TokenKind) -> Option<Type> {
     match kind {
+        TokenKind::Char => Some(Type::Char),
         TokenKind::Int => Some(Type::Int),
         TokenKind::Long => Some(Type::Long),
         _ => None,

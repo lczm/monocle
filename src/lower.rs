@@ -17,25 +17,12 @@ pub fn lower(program: &Program) -> Result<Module, IrError> {
     Ok(Module { functions })
 }
 
-// todo : fill in with more types as they come
-fn lower_type(_ty: Type) -> Type {
-    Type::Long
-}
-
 fn lower_function(function: &parser::Function) -> Result<Function, IrError> {
-    let param_types: Vec<Type> = function
-        .params
-        .iter()
-        .map(|(ty, _)| lower_type(*ty))
-        .collect();
+    let param_types: Vec<Type> = function.params.iter().map(|(ty, _)| *ty).collect();
 
     // lower the body of the function
     let mut lowerer = AstLowerer {
-        builder: FunctionBuilder::new(
-            &function.name.name,
-            &param_types,
-            lower_type(function.return_type),
-        ),
+        builder: FunctionBuilder::new(&function.name.name, &param_types, function.return_type),
         scopes: vec![HashMap::new()],
         loops: vec![],
     };
@@ -62,7 +49,7 @@ fn lower_function(function: &parser::Function) -> Result<Function, IrError> {
     // if it does not include a return, we hardcode a return 0 for now
     if !lowerer.builder.is_terminated() {
         // make every function end in a terminator
-        let ty = Type::Long;
+        let ty = function.return_type;
         let zero = lowerer.builder.temp(ty);
         lowerer.builder.push(Instruction::Const {
             dst: zero,
@@ -118,7 +105,7 @@ impl AstLowerer {
                 result
             }
             Statement::Decl(ty, identifier) => {
-                let ty = lower_type(*ty);
+                let ty = *ty;
                 let slot = self.builder.temp(ty);
                 self.builder.set_name(slot, &identifier.name);
                 self.builder.push(Instruction::Alloca { dst: slot, ty });
@@ -129,7 +116,7 @@ impl AstLowerer {
                 Ok(())
             }
             Statement::DeclAssignment(ty, identifier, expr) => {
-                let ty = lower_type(*ty);
+                let ty = *ty;
                 let slot = self.builder.temp(ty);
                 self.builder.set_name(slot, &identifier.name);
                 self.builder.push(Instruction::Alloca { dst: slot, ty });
@@ -292,7 +279,7 @@ impl AstLowerer {
     fn lower_expr(&mut self, expr: &Expr) -> Result<Operand, IrError> {
         match expr {
             Expr::Integer(value) => {
-                let ty = Type::Long;
+                let ty = Type::Int;
                 let dst = self.builder.temp(ty);
                 self.builder.push(Instruction::Const {
                     dst,

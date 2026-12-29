@@ -488,7 +488,6 @@ fn reject_malformed_input_with_expected_token_and_span() {
             "an identifier after a type",
             17..18,
         ),
-        ("char main() { return 0; }", "a type", 0..4),
     ] {
         let error = parse_stmts(source).unwrap_err();
         assert!(
@@ -1078,4 +1077,20 @@ int main() {
             ))]
         }]
     );
+}
+
+#[test]
+fn parse_all_type_keywords() {
+    let source = "
+int main() {
+    char c;
+    int i;
+    long l;
+}";
+    let expected = vec![
+        Statement::Decl(Type::Char, identifier("c")),
+        Statement::Decl(Type::Int, identifier("i")),
+        Statement::Decl(Type::Long, identifier("l")),
+    ];
+    assert_eq!(parse_stmts(source).unwrap(), expected);
 }
