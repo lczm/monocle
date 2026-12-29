@@ -1,4 +1,5 @@
 use crate::{
+    Type,
     errors::CodegenError,
     ir::{Function, Instruction, Module, Operand, Terminator, ValueId},
 };
@@ -84,6 +85,14 @@ fn load_address(operand: &Operand, assembly: &mut String, register: &str) {
         Operand::Int(value) => {
             emit_line(assembly, &format!("li {register}, {value}"));
         }
+    }
+}
+
+fn load_suffix(ty: Type) -> &'static str {
+    match ty {
+        Type::Char => "lbu",
+        Type::Int => "lw",
+        Type::Long => "ld",
     }
 }
 
@@ -240,11 +249,11 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
             load_operand(value, assembly, "t1");
             emit_line(assembly, "sd t1, 0(t0)");
         }
-        Instruction::Load { dst, addr, ty: _ty } => {
+        Instruction::Load { dst, addr, ty } => {
             // read from addr and put it into dst
             load_address(addr, assembly, "t0");
             // put the value from the addr into t0
-            emit_line(assembly, "ld t0, 0(t0)");
+            emit_line(assembly, &format!("{} t0, 0(t0)", load_suffix(*ty)));
             emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
         }
         Instruction::Unary {
