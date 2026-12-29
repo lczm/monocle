@@ -316,7 +316,7 @@ impl AstLowerer {
 
                 let lhs = self.lower_expr(lhs)?;
                 let rhs = self.lower_expr(rhs)?;
-                let ty = Type::Long;
+                let ty = self.expr_type(expr);
                 let dst = self.builder.temp(ty);
                 self.builder.push(Instruction::Binary {
                     dst,
@@ -328,7 +328,7 @@ impl AstLowerer {
                 Ok(Operand::Value(dst))
             }
             Expr::Unary { op, operand } => {
-                let ty = Type::Long;
+                let ty = self.expr_type(expr);
                 let rhs = self.lower_expr(operand)?;
                 let dst = self.builder.temp(ty);
                 self.builder.push(Instruction::Unary {
@@ -357,7 +357,7 @@ impl AstLowerer {
                 }
 
                 // use the return type of the fucntion as what the call will return
-                let ty = self.function_returns[&callee.name];
+                let ty = self.expr_type(expr);
                 let dst = self.builder.temp(ty);
                 self.builder.push(Instruction::Call {
                     dst: Some(dst),
@@ -376,7 +376,7 @@ impl AstLowerer {
         lhs: &Expr,
         rhs: &Expr,
     ) -> Result<Operand, IrError> {
-        let ty = Type::Long;
+        let ty = Type::Int;
         let result = self.builder.temp(ty);
 
         // lower lhs first
@@ -460,6 +460,41 @@ impl AstLowerer {
             .rev()
             .find_map(|scope| scope.get(name).copied())
             .expect("undefined variable passed analysis")
+    }
+
+    fn expr_type(&self, expr: &Expr) -> Type {
+        match expr {
+            Expr::Integer(_) => Type::Int,
+            Expr::Variable(identifier) => self.lookup(&identifier.name).1,
+            Expr::Assign(identifier, _) => self.lookup(&identifier.name).1,
+            Expr::Call(identifier, _) => self.function_returns[&identifier.name],
+            Expr::Unary { op, operand } => match op {
+                // not (!) always returns an int, (0 or 1), more like a boolean realistically
+                UnaryOp::Not => Type::Int,
+                // anything else (-, +, ~) will just keep the original operand's type
+                _ => self.expr_type(operand),
+            },
+            Expr::Binary { op, lhs, rhs } => match op {
+                BinaryOp::Equal
+                | BinaryOp::NotEqual
+                | BinaryOp::Less
+                | BinaryOp::LessEqual
+                | BinaryOp::Greater
+                | BinaryOp::GreaterEqual
+                | BinaryOp::And
+                | BinaryOp::Or => Type::Int,
+                _ => {
+                    // promotion of types, eg. int + long = long
+                    let lhs = self.expr_type(lhs);
+                    let rhs = self.expr_type(rhs);
+                    if lhs == Type::Long || rhs == Type::Long {
+                        Type::Long
+                    } else {
+                        Type::Int
+                    }
+                }
+            },
+        }
     }
 }
 
