@@ -162,3 +162,45 @@ fn params_are_spilled_and_load_store_use_s0_addresses() {
     assert_asm(&asm, &["addi t0, s0, 24", "ld t0, 0(t0)", "sd t0, 16(s0)"]);
     assert_asm(&asm, &["addi t0, s0, 24", "ld t1, 16(s0)", "sd t1, 0(t0)"]);
 }
+
+#[test]
+fn loads_use_the_values_type_width() {
+    let asm = build_asm(&[Type::Char, Type::Int], |b| {
+        let char_slot = b.temp(Type::Char);
+        let int_slot = b.temp(Type::Int);
+        let char_loaded = b.temp(Type::Char);
+        let int_loaded = b.temp(Type::Int);
+        let sum = b.temp(Type::Int);
+        b.push(Instruction::Load {
+            dst: char_loaded,
+            addr: Operand::Value(char_slot),
+            ty: Type::Char,
+        });
+        b.push(Instruction::Load {
+            dst: int_loaded,
+            addr: Operand::Value(int_slot),
+            ty: Type::Int,
+        });
+        // operands read back their own width
+        b.push(Instruction::Binary {
+            dst: sum,
+            op: crate::BinaryOp::Add,
+            lhs: Operand::Value(char_loaded),
+            rhs: Operand::Value(int_loaded),
+            ty: Type::Int,
+        });
+        b.set_term(Terminator::Return(Some(Operand::Value(sum))));
+    });
+    assert_asm(&asm, &["addi t0, s0, 16", "lbu t0, 0(t0)", "sd t0, 32(s0)"]);
+    assert_asm(&asm, &["addi t0, s0, 24", "lw t0, 0(t0)", "sd t0, 40(s0)"]);
+    assert_asm(
+        &asm,
+        &[
+            "lbu t0, 32(s0)",
+            "lw t1, 40(s0)",
+            "add t0, t0, t1",
+            "sd t0, 48(s0)",
+            "lw a0, 48(s0)",
+        ],
+    );
+}

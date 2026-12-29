@@ -60,12 +60,26 @@ fn frame_size(function: &Function) -> i32 {
     round_up_to_16(function.values.len() as i32 * SLOT_SIZE) + 16
 }
 
-fn load_operand(operand: &Operand, assembly: &mut String, register: &str) {
+fn load_suffix(ty: Type) -> &'static str {
+    match ty {
+        Type::Char => "lbu",
+        Type::Int => "lw",
+        Type::Long => "ld",
+    }
+}
+
+fn load_operand(operand: &Operand, function: &Function, assembly: &mut String, register: &str) {
     match operand {
         Operand::Value(value) => {
+            // read with the value's own width
+            let ty = function.values[value.0 as usize].ty;
             emit_line(
                 assembly,
-                &format!("ld {register}, {}(s0)", slot_offset(*value)),
+                &format!(
+                    "{} {register}, {}(s0)",
+                    load_suffix(ty),
+                    slot_offset(*value)
+                ),
             );
         }
         Operand::Int(value) => {
@@ -87,15 +101,6 @@ fn load_address(operand: &Operand, assembly: &mut String, register: &str) {
         }
     }
 }
-
-fn load_suffix(ty: Type) -> &'static str {
-    match ty {
-        Type::Char => "lbu",
-        Type::Int => "lw",
-        Type::Long => "ld",
-    }
-}
-
 fn emit_function(function: &Function, assembly: &mut String) -> Result<(), CodegenError> {
     let total_size = frame_size(function);
 
@@ -124,7 +129,7 @@ fn emit_function(function: &Function, assembly: &mut String) -> Result<(), Codeg
         // each block gets their own label
         emit_label(assembly, &format!(".L{}_bb{index}", function.name));
         for instruction in &block.instructions {
-            emit_instruction(instruction, assembly);
+            emit_instruction(instruction, function, assembly);
         }
         // each block must have a terminator
         let terminator = block
@@ -150,7 +155,7 @@ fn emit_function(function: &Function, assembly: &mut String) -> Result<(), Codeg
     Ok(())
 }
 
-fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
+fn emit_instruction(instruction: &Instruction, function: &Function, assembly: &mut String) {
     match instruction {
         Instruction::Const { dst, value, .. } => {
             // store the literal value to a scratch register then move it to the result slot
@@ -168,8 +173,8 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
             ty: _ty,
         } => {
             // move lhs and rhs into temps
-            load_operand(lhs, assembly, "t0");
-            load_operand(rhs, assembly, "t1");
+            load_operand(lhs, function, assembly, "t0");
+            load_operand(rhs, function, assembly, "t1");
             match op {
                 crate::BinaryOp::Add => {
                     emit_line(assembly, "add t0, t0, t1");
@@ -246,7 +251,7 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
         } => {
             // this puts the address to be stored into t0
             load_address(addr, assembly, "t0");
-            load_operand(value, assembly, "t1");
+            load_operand(value, function, assembly, "t1");
             emit_line(assembly, "sd t1, 0(t0)");
         }
         Instruction::Load { dst, addr, ty } => {
@@ -262,7 +267,7 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
             src,
             ty: _ty,
         } => {
-            load_operand(src, assembly, "t0");
+            load_operand(src, function, assembly, "t0");
             match op {
                 // plus does nothing, +x is x
                 crate::UnaryOp::Plus => {}
@@ -279,7 +284,7 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
             emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
         }
         Instruction::Copy { dst, src, ty: _ty } => {
-            load_operand(src, assembly, "t0");
+            load_operand(src, function, assembly, "t0");
             emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
         }
         Instruction::Call {
@@ -289,7 +294,7 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
             return_ty: _ty,
         } => {
             for (i, arg) in args.iter().enumerate() {
-                load_operand(arg, assembly, &format!("a{i}"));
+                load_operand(arg, function, assembly, &format!("a{i}"));
             }
 
             emit_line(assembly, &format!("call {callee}"));
@@ -305,7 +310,7 @@ fn emit_instruction(instruction: &Instruction, assembly: &mut String) {
 fn emit_terminator(terminator: &Terminator, function: &Function, assembly: &mut String) {
     match terminator {
         Terminator::Return(Some(operand)) => {
-            load_operand(operand, assembly, "a0");
+            load_operand(operand, function, assembly, "a0");
             emit_line(assembly, &format!("j .L{}_end", function.name));
         }
         Terminator::Return(None) => {
@@ -320,7 +325,7 @@ fn emit_terminator(terminator: &Terminator, function: &Function, assembly: &mut 
             else_block,
         } => {
             // load the cond to t0
-            load_operand(cond, assembly, "t0");
+            load_operand(cond, function, assembly, "t0");
             // branch to else if cond == 0
             emit_line(
                 assembly,
