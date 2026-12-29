@@ -10,14 +10,23 @@ use crate::{
 };
 
 pub fn lower(program: &Program) -> Result<Module, IrError> {
+    let function_returns: HashMap<String, Type> = program
+        .functions
+        .iter()
+        .map(|function| (function.name.name.clone(), function.return_type))
+        .collect();
+
     let mut functions = Vec::new();
     for function in &program.functions {
-        functions.push(lower_function(function)?);
+        functions.push(lower_function(function, &function_returns)?);
     }
     Ok(Module { functions })
 }
 
-fn lower_function(function: &parser::Function) -> Result<Function, IrError> {
+fn lower_function(
+    function: &parser::Function,
+    function_returns: &HashMap<String, Type>,
+) -> Result<Function, IrError> {
     let param_types: Vec<Type> = function.params.iter().map(|(ty, _)| *ty).collect();
 
     // lower the body of the function
@@ -25,6 +34,7 @@ fn lower_function(function: &parser::Function) -> Result<Function, IrError> {
         builder: FunctionBuilder::new(&function.name.name, &param_types, function.return_type),
         scopes: vec![HashMap::new()],
         loops: vec![],
+        function_returns: function_returns.clone(),
     };
 
     let params = lowerer.builder.params().to_vec();
@@ -73,6 +83,7 @@ struct AstLowerer {
     builder: FunctionBuilder,
     scopes: Vec<HashMap<String, (ValueId, Type)>>,
     loops: Vec<LoopTargets>,
+    function_returns: HashMap<String, Type>,
 }
 
 impl AstLowerer {
@@ -345,7 +356,8 @@ impl AstLowerer {
                     lowered_args.push(self.lower_expr(arg)?);
                 }
 
-                let ty = Type::Long;
+                // use the return type of the fucntion as what the call will return
+                let ty = self.function_returns[&callee.name];
                 let dst = self.builder.temp(ty);
                 self.builder.push(Instruction::Call {
                     dst: Some(dst),
