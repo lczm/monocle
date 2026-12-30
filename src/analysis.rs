@@ -197,6 +197,8 @@ fn check_expr(
                 .iter()
                 .try_for_each(|argument| check_expr(argument, scopes, functions, source))
         }
+        Expr::AddressOf(_expr) => todo!(),
+        Expr::Deref(_expr) => todo!(),
     }
 }
 

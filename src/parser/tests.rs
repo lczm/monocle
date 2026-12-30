@@ -66,6 +66,10 @@ fn identifier(name: &str) -> Identifier {
     }
 }
 
+fn var(name: &str) -> Expr {
+    Expr::Variable(identifier(name))
+}
+
 fn for_loop(
     init: Option<Statement>,
     condition: Option<Expr>,
@@ -240,6 +244,63 @@ fn parse_unary_signs() {
         (
             "!(1 + 2);",
             unary(Not, binary(BinaryOp::Add, int(1), int(2))),
+        ),
+    ] {
+        assert_eq!(parse(source).unwrap(), vec![expected], "{source}");
+    }
+}
+
+#[test]
+fn parse_pointer_expressions() {
+    use Expr::Integer as int;
+
+    for (source, expected) in [
+        ("&x;", Expr::AddressOf(Box::new(var("x")))),
+        ("*p;", Expr::Deref(Box::new(var("p")))),
+        (
+            "**pp;",
+            Expr::Deref(Box::new(Expr::Deref(Box::new(var("pp"))))),
+        ),
+        (
+            "&*p;",
+            Expr::AddressOf(Box::new(Expr::Deref(Box::new(var("p"))))),
+        ),
+        (
+            "*&x;",
+            Expr::Deref(Box::new(Expr::AddressOf(Box::new(var("x"))))),
+        ),
+        // unary binds tighter than binary
+        (
+            "*p + 1;",
+            binary(BinaryOp::Add, Expr::Deref(Box::new(var("p"))), int(1)),
+        ),
+        (
+            "*p * q;",
+            binary(
+                BinaryOp::Multiply,
+                Expr::Deref(Box::new(var("p"))),
+                var("q"),
+            ),
+        ),
+        (
+            "x * *p;",
+            binary(
+                BinaryOp::Multiply,
+                var("x"),
+                Expr::Deref(Box::new(var("p"))),
+            ),
+        ),
+        // multiplicative * and & even though using star / deref
+        ("p * q;", binary(BinaryOp::Multiply, var("p"), var("q"))),
+        ("a & b;", binary(BinaryOp::BitAnd, var("a"), var("b"))),
+        // unary operand can sit on the right of a comparison
+        (
+            "&x == p;",
+            binary(
+                BinaryOp::Equal,
+                Expr::AddressOf(Box::new(var("x"))),
+                var("p"),
+            ),
         ),
     ] {
         assert_eq!(parse(source).unwrap(), vec![expected], "{source}");
@@ -464,7 +525,7 @@ int main() {
 fn reject_malformed_input_with_expected_token_and_span() {
     for (source, expected, span) in [
         (
-            "int main() { 1 + * 2 }",
+            "int main() { 1 + ) 2 }",
             "an integer, identifier or '('",
             17..18,
         ),

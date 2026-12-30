@@ -389,6 +389,8 @@ impl AstLowerer {
                 });
                 Ok(Operand::Value(dst))
             }
+            Expr::AddressOf(_expr) => todo!(),
+            Expr::Deref(_expr) => todo!(),
         }
     }
 
@@ -533,6 +535,8 @@ impl AstLowerer {
                     }
                 }
             },
+            Expr::AddressOf(_expr) => todo!(),
+            Expr::Deref(_expr) => todo!(),
         }
     }
 }

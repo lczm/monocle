@@ -558,6 +558,8 @@ fn emit_expr(
             emit_line(assembly, &format!("call {}", callee.name));
             Ok(())
         }
+        Expr::AddressOf(_expr) => todo!(),
+        Expr::Deref(_expr) => todo!(),
     }
 }
 

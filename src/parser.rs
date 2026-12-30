@@ -30,6 +30,8 @@ pub enum Expr {
         op: UnaryOp,
         operand: Box<Expr>,
     },
+    AddressOf(Box<Expr>),
+    Deref(Box<Expr>),
     Binary {
         op: BinaryOp,
         lhs: Box<Expr>,
@@ -579,8 +581,22 @@ impl<'a> Parser<'a> {
         Ok(lhs)
     }
 
-    // unary = ("+" | "-" | "!" | "~") unary | primary
+    // unary = ("+" | "-" | "!" | "~") unary | ("&" | "*") unary | primary
     fn parse_unary(&mut self) -> Result<Expr, ParseError> {
+        if let Some(token_kind) = self.peek() {
+            match token_kind {
+                TokenKind::Ampersand => {
+                    self.iter.next();
+                    return Ok(Expr::AddressOf(Box::new(self.parse_unary()?)));
+                }
+                TokenKind::Star => {
+                    self.iter.next();
+                    return Ok(Expr::Deref(Box::new(self.parse_unary()?)));
+                }
+                _ => {}
+            }
+        }
+
         let op = match self.peek() {
             Some(TokenKind::Plus) => UnaryOp::Plus,
             Some(TokenKind::Minus) => UnaryOp::Minus,
