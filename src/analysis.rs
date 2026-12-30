@@ -96,6 +96,9 @@ fn check_stmt(
             update,
             body,
         } => {
+            // push a new scope in so the initializers in the for loop is within a new scope
+            // of their own
+            scopes.push(HashSet::new());
             if let Some(init) = init {
                 check_stmt(init, scopes, functions, source, loop_depth)?;
             }
@@ -105,7 +108,9 @@ fn check_stmt(
             if let Some(update) = update {
                 check_expr(update, scopes, functions, source)?;
             }
-            check_stmt(body, scopes, functions, source, loop_depth + 1)
+            check_stmt(body, scopes, functions, source, loop_depth + 1)?;
+            scopes.pop();
+            Ok(())
         }
         // only a loop can jump; a block does not reset the depth
         Statement::Break | Statement::Continue => {
@@ -123,11 +128,11 @@ fn check_stmt(
             // a block is a new scope: its names must disappear when it ends
             scopes.push(HashSet::new());
             // the pop must run even when a statement inside fails
-            let result = statements
-                .iter()
-                .try_for_each(|stmt| check_stmt(stmt, scopes, functions, source, loop_depth));
+            for statement in statements {
+                check_stmt(statement, scopes, functions, source, loop_depth)?;
+            }
             scopes.pop();
-            result
+            Ok(())
         }
     }
 }

@@ -219,6 +219,8 @@ impl AstLowerer {
                 update,
                 body,
             } => {
+                self.scopes.push(HashMap::new());
+
                 // init runs only once
                 if let Some(init) = init {
                     self.lower_statement(init)?;
@@ -264,6 +266,8 @@ impl AstLowerer {
                 self.builder.set_term(Terminator::Jump(cond_block));
 
                 self.builder.switch_to(end_block);
+
+                self.scopes.pop();
                 Ok(())
             }
             Statement::Break => {
