@@ -30,6 +30,7 @@ example_test!(short_circuit, "short_circuit.c", 4);
 example_test!(types, "types.c", 8);
 example_test!(while_loop, "while.c", 3);
 example_test!(char_promotion, "char_promotion.c", 11);
+example_test!(for_scope, "for_scope.c", 5);
 
 fn check_example(file: &str, expected: i32) {
     if !tool_exists(CC) || !tool_exists(QEMU) {
