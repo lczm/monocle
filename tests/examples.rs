@@ -33,10 +33,10 @@ example_test!(char_promotion, "char_promotion.c", 11);
 example_test!(for_scope, "for_scope.c", 5);
 
 fn check_example(file: &str, expected: i32) {
-    if !tool_exists(CC) || !tool_exists(QEMU) {
-        eprintln!("skipping {file}: {CC} / {QEMU} not found on PATH");
-        return;
-    }
+    assert!(
+        tool_exists(CC) && tool_exists(QEMU),
+        "skipping {file}: {CC} / {QEMU} not found on PATH"
+    );
 
     let start = Instant::now();
     match compile_and_run(file) {
