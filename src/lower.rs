@@ -502,6 +502,10 @@ impl AstLowerer {
                 | BinaryOp::GreaterEqual
                 | BinaryOp::And
                 | BinaryOp::Or => Type::Int,
+                BinaryOp::ShiftLeft | BinaryOp::ShiftRight => match self.expr_type(lhs) {
+                    Type::Long => Type::Long,
+                    Type::Char | Type::Int => Type::Int,
+                },
                 _ => {
                     // promotion of types, eg. int + long = long
                     let lhs = self.expr_type(lhs);

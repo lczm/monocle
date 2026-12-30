@@ -25,6 +25,7 @@ example_test!(if_else, "if_else.c", 40);
 example_test!(if_else_with_blocks, "if_else_with_blocks.c", 20);
 example_test!(long, "long.c", 42);
 example_test!(many_functions, "many_functions.c", 12);
+example_test!(shift_type, "shift_type.c", 1);
 example_test!(short_circuit, "short_circuit.c", 4);
 example_test!(types, "types.c", 8);
 example_test!(while_loop, "while.c", 3);
