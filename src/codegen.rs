@@ -60,11 +60,12 @@ fn frame_size(function: &Function) -> i32 {
     round_up_to_16(function.values.len() as i32 * SLOT_SIZE) + 16
 }
 
-fn load_suffix(ty: Type) -> &'static str {
+fn load_suffix(ty: &Type) -> &'static str {
     match ty {
         Type::Char => "lbu",
         Type::Int => "lw",
         Type::Long => "ld",
+        Type::Ptr(_) => todo!(),
     }
 }
 
@@ -72,7 +73,7 @@ fn load_operand(operand: &Operand, function: &Function, assembly: &mut String, r
     match operand {
         Operand::Value(value) => {
             // read with the value's own width
-            let ty = function.values[value.0 as usize].ty;
+            let ty = &function.values[value.0 as usize].ty;
             emit_line(
                 assembly,
                 &format!(
@@ -258,7 +259,7 @@ fn emit_instruction(instruction: &Instruction, function: &Function, assembly: &m
             // read from addr and put it into dst
             load_address(addr, assembly, "t0");
             // put the value from the addr into t0
-            emit_line(assembly, &format!("{} t0, 0(t0)", load_suffix(*ty)));
+            emit_line(assembly, &format!("{} t0, 0(t0)", load_suffix(ty)));
             emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
         }
         Instruction::Unary {

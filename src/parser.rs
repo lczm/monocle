@@ -95,11 +95,12 @@ pub struct Function {
 }
 
 // add the rest of the types as they come
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Type {
     Char,
     Int,
     Long,
+    Ptr(Box<Type>),
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -138,6 +139,7 @@ impl Type {
             Type::Char => 1,
             Type::Int => 4,
             Type::Long => 8,
+            Type::Ptr(_) => 8,
         }
     }
 }

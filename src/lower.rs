@@ -13,7 +13,7 @@ pub fn lower(program: &Program) -> Result<Module, IrError> {
     let function_returns: HashMap<String, Type> = program
         .functions
         .iter()
-        .map(|function| (function.name.name.clone(), function.return_type))
+        .map(|function| (function.name.name.clone(), function.return_type.clone()))
         .collect();
 
     let mut functions = Vec::new();
@@ -27,11 +27,15 @@ fn lower_function(
     function: &parser::Function,
     function_returns: &HashMap<String, Type>,
 ) -> Result<Function, IrError> {
-    let param_types: Vec<Type> = function.params.iter().map(|(ty, _)| *ty).collect();
+    let param_types: Vec<Type> = function.params.iter().map(|(ty, _)| ty.clone()).collect();
 
     // lower the body of the function
     let mut lowerer = AstLowerer {
-        builder: FunctionBuilder::new(&function.name.name, &param_types, function.return_type),
+        builder: FunctionBuilder::new(
+            &function.name.name,
+            &param_types,
+            function.return_type.clone(),
+        ),
         scopes: vec![HashMap::new()],
         loops: vec![],
         function_returns: function_returns.clone(),
@@ -39,18 +43,21 @@ fn lower_function(
 
     let params = lowerer.builder.params().to_vec();
     // for each (type, param) and (identifier)
-    for (&(ty, param_value), (_, identifier)) in params.iter().zip(&function.params) {
+    for ((ty, param_value), (_, identifier)) in params.iter().zip(&function.params) {
         // set name for readability
-        lowerer.builder.set_name(param_value, &identifier.name);
-        let slot = lowerer.builder.temp(ty);
-        lowerer.builder.push(Instruction::Alloca { dst: slot, ty });
+        lowerer.builder.set_name(*param_value, &identifier.name);
+        let slot = lowerer.builder.temp(ty.clone());
+        lowerer.builder.push(Instruction::Alloca {
+            dst: slot,
+            ty: ty.clone(),
+        });
         lowerer.builder.push(Instruction::Store {
             addr: Operand::Value(slot),
-            value: Operand::Value(param_value),
-            ty,
+            value: Operand::Value(*param_value),
+            ty: ty.clone(),
         });
         // haven't lowered the body, there is guaranteed to be the initialized scope
-        lowerer.scopes[0].insert(identifier.name.clone(), (slot, ty));
+        lowerer.scopes[0].insert(identifier.name.clone(), (slot, ty.clone()));
     }
 
     // lower the body of the function
@@ -59,8 +66,8 @@ fn lower_function(
     // if it does not include a return, we hardcode a return 0 for now
     if !lowerer.builder.is_terminated() {
         // make every function end in a terminator
-        let ty = function.return_type;
-        let zero = lowerer.builder.temp(ty);
+        let ty = function.return_type.clone();
+        let zero = lowerer.builder.temp(ty.clone());
         lowerer.builder.push(Instruction::Const {
             dst: zero,
             value: 0,
@@ -116,30 +123,34 @@ impl AstLowerer {
                 result
             }
             Statement::Decl(ty, identifier) => {
-                let ty = *ty;
-                let slot = self.builder.temp(ty);
+                let slot = self.builder.temp(ty.clone());
                 self.builder.set_name(slot, &identifier.name);
-                self.builder.push(Instruction::Alloca { dst: slot, ty });
+                self.builder.push(Instruction::Alloca {
+                    dst: slot,
+                    ty: ty.clone(),
+                });
                 self.scopes
                     .last_mut()
                     .expect("scope stack is never empty")
-                    .insert(identifier.name.clone(), (slot, ty));
+                    .insert(identifier.name.clone(), (slot, ty.clone()));
                 Ok(())
             }
             Statement::DeclAssignment(ty, identifier, expr) => {
-                let ty = *ty;
-                let slot = self.builder.temp(ty);
+                let slot = self.builder.temp(ty.clone());
                 self.builder.set_name(slot, &identifier.name);
-                self.builder.push(Instruction::Alloca { dst: slot, ty });
+                self.builder.push(Instruction::Alloca {
+                    dst: slot,
+                    ty: ty.clone(),
+                });
                 self.scopes
                     .last_mut()
                     .expect("scope stack is never empty")
-                    .insert(identifier.name.clone(), (slot, ty));
+                    .insert(identifier.name.clone(), (slot, ty.clone()));
                 let value = self.lower_expr(expr)?;
                 self.builder.push(Instruction::Store {
                     addr: Operand::Value(slot),
                     value,
-                    ty,
+                    ty: ty.clone(),
                 });
                 Ok(())
             }
@@ -295,7 +306,7 @@ impl AstLowerer {
         match expr {
             Expr::Integer(value) => {
                 let ty = self.expr_type(expr);
-                let dst = self.builder.temp(ty);
+                let dst = self.builder.temp(ty.clone());
                 self.builder.push(Instruction::Const {
                     dst,
                     value: *value,
@@ -305,7 +316,7 @@ impl AstLowerer {
             }
             Expr::Variable(identifier) => {
                 let (slot, ty) = self.lookup(&identifier.name);
-                let dst = self.builder.temp(ty);
+                let dst = self.builder.temp(ty.clone());
                 self.builder.push(Instruction::Load {
                     dst,
                     addr: Operand::Value(slot),
@@ -321,7 +332,7 @@ impl AstLowerer {
                 let lhs = self.lower_expr(lhs)?;
                 let rhs = self.lower_expr(rhs)?;
                 let ty = self.expr_type(expr);
-                let dst = self.builder.temp(ty);
+                let dst = self.builder.temp(ty.clone());
                 self.builder.push(Instruction::Binary {
                     dst,
                     op: *op,
@@ -334,7 +345,7 @@ impl AstLowerer {
             Expr::Unary { op, operand } => {
                 let ty = self.expr_type(expr);
                 let rhs = self.lower_expr(operand)?;
-                let dst = self.builder.temp(ty);
+                let dst = self.builder.temp(ty.clone());
                 self.builder.push(Instruction::Unary {
                     dst,
                     op: *op,
@@ -349,11 +360,11 @@ impl AstLowerer {
                 self.builder.push(Instruction::Store {
                     addr: Operand::Value(slot),
                     value: rhs,
-                    ty,
+                    ty: ty.clone(),
                 });
                 // the value of an assignment expr is the stored value
                 // but converted to the lhs type (ty) via identifier lookup
-                let dst = self.builder.temp(ty);
+                let dst = self.builder.temp(ty.clone());
                 self.builder.push(Instruction::Load {
                     dst,
                     addr: Operand::Value(slot),
@@ -369,7 +380,7 @@ impl AstLowerer {
 
                 // use the return type of the function as what the call will return
                 let ty = self.expr_type(expr);
-                let dst = self.builder.temp(ty);
+                let dst = self.builder.temp(ty.clone());
                 self.builder.push(Instruction::Call {
                     dst: Some(dst),
                     callee: callee.name.clone(),
@@ -388,7 +399,7 @@ impl AstLowerer {
         rhs: &Expr,
     ) -> Result<Operand, IrError> {
         let ty = Type::Int;
-        let result = self.builder.temp(ty);
+        let result = self.builder.temp(ty.clone());
 
         // lower lhs first
         let lhs_value = self.lower_expr(lhs)?;
@@ -418,16 +429,16 @@ impl AstLowerer {
         // 0 (&&) because if && jumps to short it means lhs is false
         // 1 (||) because if || jumps to short it means lhs is true
         self.builder.switch_to(short_block);
-        let short_value = self.builder.temp(ty);
+        let short_value = self.builder.temp(ty.clone());
         self.builder.push(Instruction::Const {
             dst: short_value,
             value: short_const,
-            ty,
+            ty: ty.clone(),
         });
         self.builder.push(Instruction::Copy {
             dst: result,
             src: Operand::Value(short_value),
-            ty,
+            ty: ty.clone(),
         });
         self.builder.set_term(Terminator::Jump(done_block));
 
@@ -437,19 +448,19 @@ impl AstLowerer {
         // any nonzero needs to be normalized to 1 via (!(!x))
         let rhs_value = self.lower_expr(rhs)?;
 
-        let once = self.builder.temp(ty);
+        let once = self.builder.temp(ty.clone());
         self.builder.push(Instruction::Unary {
             dst: once,
             op: UnaryOp::Not,
             src: rhs_value,
-            ty,
+            ty: ty.clone(),
         });
-        let twice = self.builder.temp(ty);
+        let twice = self.builder.temp(ty.clone());
         self.builder.push(Instruction::Unary {
             dst: twice,
             op: UnaryOp::Not,
             src: Operand::Value(once),
-            ty,
+            ty: ty.clone(),
         });
 
         // then copy the value out into the result
@@ -469,7 +480,7 @@ impl AstLowerer {
         self.scopes
             .iter()
             .rev()
-            .find_map(|scope| scope.get(name).copied())
+            .find_map(|scope| scope.get(name).cloned())
             .expect("undefined variable passed analysis")
     }
 
@@ -487,7 +498,7 @@ impl AstLowerer {
             }
             Expr::Variable(identifier) => self.lookup(&identifier.name).1,
             Expr::Assign(identifier, _) => self.lookup(&identifier.name).1,
-            Expr::Call(identifier, _) => self.function_returns[&identifier.name],
+            Expr::Call(identifier, _) => self.function_returns[&identifier.name].clone(),
             Expr::Unary { op, operand } => match op {
                 // not (!) always returns an int, (0 or 1), more like a boolean realistically
                 UnaryOp::Not => Type::Int,
@@ -509,6 +520,7 @@ impl AstLowerer {
                 BinaryOp::ShiftLeft | BinaryOp::ShiftRight => match self.expr_type(lhs) {
                     Type::Long => Type::Long,
                     Type::Char | Type::Int => Type::Int,
+                    Type::Ptr(_) => todo!(),
                 },
                 _ => {
                     // promotion of types, eg. int + long = long

@@ -120,10 +120,13 @@ impl FunctionBuilder {
     pub fn new(name: &str, param_types: &[Type], return_type: Type) -> Self {
         let mut values = Vec::new();
         let mut params = Vec::new();
-        for &ty in param_types {
+        for ty in param_types {
             let id = ValueId(values.len() as u32);
-            values.push(ValueInfo { ty, name: None });
-            params.push((ty, id));
+            values.push(ValueInfo {
+                ty: ty.clone(),
+                name: None,
+            });
+            params.push((ty.clone(), id));
         }
         Self {
             name: name.to_string(),
