@@ -488,7 +488,10 @@ impl AstLowerer {
                 // not (!) always returns an int, (0 or 1), more like a boolean realistically
                 UnaryOp::Not => Type::Int,
                 // anything else (-, +, ~) will just keep the original operand's type
-                _ => self.expr_type(operand),
+                _ => match self.expr_type(operand) {
+                    Type::Char => Type::Int,
+                    ty => ty,
+                },
             },
             Expr::Binary { op, lhs, rhs } => match op {
                 BinaryOp::Equal
