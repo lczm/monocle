@@ -134,7 +134,7 @@ pub enum BinaryOp {
 }
 
 impl Type {
-    pub fn size(self) -> usize {
+    pub fn size(&self) -> usize {
         match self {
             Type::Char => 1,
             Type::Int => 4,
