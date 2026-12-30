@@ -1094,3 +1094,64 @@ int main() {
     ];
     assert_eq!(parse_stmts(source).unwrap(), expected);
 }
+
+fn ptr(ty: Type) -> Type {
+    Type::Ptr(Box::new(ty))
+}
+
+#[test]
+fn parse_pointer_declarations() {
+    let source = "
+int main() {
+    int *p;
+    int* q;
+    int * r;
+    int **pp;
+    long *lp;
+    char *cp;
+}";
+    let expected = vec![
+        Statement::Decl(ptr(Type::Int), identifier("p")),
+        Statement::Decl(ptr(Type::Int), identifier("q")),
+        Statement::Decl(ptr(Type::Int), identifier("r")),
+        Statement::Decl(ptr(ptr(Type::Int)), identifier("pp")),
+        Statement::Decl(ptr(Type::Long), identifier("lp")),
+        Statement::Decl(ptr(Type::Char), identifier("cp")),
+    ];
+    assert_eq!(parse_stmts(source).unwrap(), expected);
+}
+
+#[test]
+fn parse_pointer_declaration_with_initializer() {
+    let source = "
+int main() {
+    int *p = q;
+}";
+    let expected = vec![Statement::DeclAssignment(
+        ptr(Type::Int),
+        identifier("p"),
+        Expr::Variable(identifier("q")),
+    )];
+    assert_eq!(parse_stmts(source).unwrap(), expected);
+}
+
+#[test]
+fn parse_pointer_parameters_and_return_type() {
+    let source = "
+int* id(int *p, long **q) {
+    return p;
+}";
+    let program = parse_program(source).unwrap();
+    assert_eq!(
+        program.functions,
+        vec![Function {
+            name: identifier("id"),
+            return_type: ptr(Type::Int),
+            params: vec![
+                (ptr(Type::Int), identifier("p")),
+                (ptr(ptr(Type::Long)), identifier("q")),
+            ],
+            body: vec![Statement::Return(Expr::Variable(identifier("p")))],
+        }]
+    );
+}

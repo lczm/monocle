@@ -646,11 +646,19 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_type(&mut self) -> Result<Type, ParseError> {
-        if let Some(ty) = self.peek().and_then(|kind| type_for_token(&kind)) {
+        let mut ty = if let Some(ty) = self.peek().and_then(|kind| type_for_token(&kind)) {
             self.iter.next();
-            return Ok(ty);
+            ty
+        } else {
+            return Err(self.expected_error("a type"));
+        };
+
+        // handle pointer cases, like int **, can have multiple pointers
+        while self.peek() == Some(TokenKind::Star) {
+            self.iter.next();
+            ty = Type::Ptr(Box::new(ty));
         }
-        Err(self.expected_error("a type"))
+        Ok(ty)
     }
 
     fn peek(&mut self) -> Option<TokenKind> {
