@@ -142,6 +142,13 @@ impl Type {
             Type::Ptr(_) => 8,
         }
     }
+
+    pub fn pointee(&self) -> Option<&Type> {
+        match self {
+            Type::Ptr(inner) => Some(inner),
+            _ => None,
+        }
+    }
 }
 
 pub(crate) struct Parser<'a> {
