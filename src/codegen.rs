@@ -305,6 +305,9 @@ fn emit_instruction(instruction: &Instruction, function: &Function, assembly: &m
                 emit_line(assembly, &format!("sd a0, {}(s0)", slot_offset(*dst)));
             }
         }
+        Instruction::SlotAddr { slot, dst } => todo!(),
+        Instruction::LoadDeref { dst, addr, ty } => todo!(),
+        Instruction::StoreDeref { addr, value, ty } => todo!(),
     }
 }
 

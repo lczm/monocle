@@ -84,6 +84,24 @@ pub enum Instruction {
         value: i64,
         ty: Type,
     },
+    SlotAddr {
+        slot: ValueId, // the local variable's storage cell to get the address for
+        dst: ValueId,  // write the address into this cell
+    },
+    // loads the value at the address held in addr
+    // to load *ptr
+    LoadDeref {
+        dst: ValueId,
+        addr: Operand,
+        ty: Type, // pointee type
+    },
+    // stores value at the address held in addr
+    // to load *p = v
+    StoreDeref {
+        addr: Operand,
+        value: Operand,
+        ty: Type, // pointee type
+    },
 }
 
 #[derive(Debug)]
@@ -230,6 +248,22 @@ impl FunctionBuilder {
                     }
                     Instruction::Const { dst, .. } => {
                         check_value(*dst, value_count)?;
+                    }
+                    Instruction::SlotAddr { slot, dst } => {
+                        check_value(*slot, value_count)?;
+                        check_value(*dst, value_count)?;
+                    }
+                    Instruction::LoadDeref { dst, addr, ty: _ty } => {
+                        check_value(*dst, value_count)?;
+                        check_operand(*addr, value_count)?;
+                    }
+                    Instruction::StoreDeref {
+                        addr,
+                        value,
+                        ty: _ty,
+                    } => {
+                        check_operand(*addr, value_count)?;
+                        check_operand(*value, value_count)?;
                     }
                 }
             }
