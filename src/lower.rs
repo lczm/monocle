@@ -392,8 +392,32 @@ impl AstLowerer {
                 });
                 Ok(Operand::Value(dst))
             }
-            Expr::AddressOf(_expr) => todo!(),
-            Expr::Deref(_expr) => todo!(),
+            // &x, x is either a variable or
+            // &*ptr = ptr, so some pointer
+            Expr::AddressOf(operand) => match operand.as_ref() {
+                Expr::Variable(identifier) => {
+                    // the identifier must exist
+                    let (slot, ty) = self.lookup(&identifier.name);
+                    // type here is a ptr to the identifier's type, not the idnetifier type itself
+                    let dst = self.builder.temp(Type::Ptr(Box::new(ty)));
+                    // store where the slot is held onto dst
+                    self.builder.push(Instruction::SlotAddr { slot, dst });
+                    Ok(Operand::Value(dst))
+                }
+                Expr::Deref(inner) => self.lower_expr(inner),
+                // todo : analysis should reject these
+                _ => todo!("only variables and deref exprs can be addressed"),
+            },
+            // (*ptr)
+            Expr::Deref(operand) => {
+                // get the address and type of what is being derefed
+                let addr = self.lower_expr(operand)?;
+                let ty = self.expr_type(expr);
+                let dst = self.builder.temp(ty.clone());
+                // put the address and the destination the output will go when derefed
+                self.builder.push(Instruction::LoadDeref { dst, addr, ty });
+                Ok(Operand::Value(dst))
+            }
         }
     }
 
@@ -538,8 +562,15 @@ impl AstLowerer {
                     }
                 }
             },
-            Expr::AddressOf(_expr) => todo!(),
-            Expr::Deref(_expr) => todo!(),
+            Expr::AddressOf(expr) => Type::Ptr(Box::new(self.expr_type(expr))),
+            Expr::Deref(expr) => match self.expr_type(expr) {
+                // you can only dereference a pointe    r
+                // e.g. *ptr, if it isn't a ptr, then this is an error
+                // deref to unbox the type
+                // (that should probably be caught on analysis)
+                Type::Ptr(inner) => *inner,
+                _ => unreachable!("deref of non-pointer passed analysis"),
+            },
         }
     }
 }
