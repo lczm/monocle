@@ -415,3 +415,86 @@ int main() {
         "{error:?}"
     );
 }
+
+#[test]
+fn pointer_expressions_with_declared_names_pass() {
+    let source = "
+int main() {
+    int x;
+    int *p = &x;
+    int **pp = &p;
+    *p = 1;
+    **pp = 2;
+    return *p;
+}";
+    assert_eq!(analyze(source), Ok(()));
+}
+
+#[test]
+fn undeclared_variable_in_address_of_is_flagged() {
+    let source = "
+int main() {
+    return &z;
+}";
+    let error = analyze(source).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            AnalysisError::UndefinedVariable { span, name, .. }
+                if name == "z" && span.offset() == 26 && span.len() == 1
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn undeclared_variable_in_deref_is_flagged() {
+    let source = "
+int main() {
+    return *z;
+}";
+    let error = analyze(source).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            AnalysisError::UndefinedVariable { span, name, .. }
+                if name == "z" && span.offset() == 26 && span.len() == 1
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn undeclared_target_in_deref_assignment_is_flagged() {
+    let source = "
+int main() {
+    *z = 5;
+}";
+    let error = analyze(source).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            AnalysisError::UndefinedVariable { span, name, .. }
+                if name == "z" && span.offset() == 19 && span.len() == 1
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn undeclared_value_in_deref_assignment_is_flagged() {
+    let source = "
+int main() {
+    int *p;
+    *p = z;
+}";
+    let error = analyze(source).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            AnalysisError::UndefinedVariable { span, name, .. }
+                if name == "z" && span.offset() == 35 && span.len() == 1
+        ),
+        "{error:?}"
+    );
+}

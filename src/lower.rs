@@ -354,7 +354,10 @@ impl AstLowerer {
                 });
                 Ok(Operand::Value(dst))
             }
-            Expr::Assign(identifier, rhs) => {
+            Expr::Assign(lhs, rhs) => {
+                let Expr::Variable(identifier) = lhs.as_ref() else {
+                    todo!("todo pointer assignment")
+                };
                 let rhs = self.lower_expr(rhs)?;
                 let (slot, ty) = self.lookup(&identifier.name);
                 self.builder.push(Instruction::Store {
@@ -499,7 +502,7 @@ impl AstLowerer {
                 }
             }
             Expr::Variable(identifier) => self.lookup(&identifier.name).1,
-            Expr::Assign(identifier, _) => self.lookup(&identifier.name).1,
+            Expr::Assign(lhs, _) => self.expr_type(lhs),
             Expr::Call(identifier, _) => self.function_returns[&identifier.name].clone(),
             Expr::Unary { op, operand } => match op {
                 // not (!) always returns an int, (0 or 1), more like a boolean realistically

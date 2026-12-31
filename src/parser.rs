@@ -37,9 +37,10 @@ pub enum Expr {
         lhs: Box<Expr>,
         rhs: Box<Expr>,
     },
-    // "x = expr", an assignment is an expression like in C, so it can
+    // "lvalue = expr", an assignment is an expression like in C, so it can
     // appear anywhere an expression can, e.g. a for-loop update
-    Assign(Identifier, Box<Expr>),
+    // a box because *y = 10 is valid, and *y is an expr
+    Assign(Box<Expr>, Box<Expr>),
     Call(Identifier, Vec<Expr>),
 }
 
@@ -389,16 +390,16 @@ impl<'a> Parser<'a> {
         self.parse_assignment()
     }
 
-    // assignment = logical_or | identifier "=" assignment
+    // assignment = logical_or | lvalue "=" assignment
     fn parse_assignment(&mut self) -> Result<Expr, ParseError> {
         let lhs = self.parse_logical_or()?;
         if self.peek() == Some(TokenKind::Equal) {
             self.iter.next();
             let rhs = self.parse_assignment()?;
-            if let Expr::Variable(identifier) = lhs {
-                return Ok(Expr::Assign(identifier, Box::new(rhs)));
+            if is_lvalue(&lhs) {
+                return Ok(Expr::Assign(Box::new(lhs), Box::new(rhs)));
             }
-            return Err(self.expected_error("an identifier on the left of '='"));
+            return Err(self.expected_error("a valid lvalue expression on the left of '='"));
         }
         Ok(lhs)
     }
@@ -716,6 +717,16 @@ fn type_for_token(kind: &TokenKind) -> Option<Type> {
         TokenKind::Long => Some(Type::Long),
         _ => None,
     }
+}
+
+// (lvalue) locator values
+// designates object in memory
+// variables / deref
+// todo : array element a[i] (*a + i)
+// todo : struct members like a.x or a->x
+// maybe some others im missing
+fn is_lvalue(expr: &Expr) -> bool {
+    matches!(expr, Expr::Variable(_) | Expr::Deref(_))
 }
 
 #[cfg(test)]

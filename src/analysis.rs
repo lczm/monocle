@@ -170,9 +170,9 @@ fn check_expr(
         }
         Expr::Variable(ident) => check_identifier(ident, scopes, source),
         Expr::Integer(_) => Ok(()),
-        Expr::Assign(identifier, value) => {
+        Expr::Assign(lhs, value) => {
             // same check as the statement form: writing needs the name declared
-            check_identifier(identifier, scopes, source)?;
+            check_expr(lhs, scopes, functions, source)?;
             check_expr(value, scopes, functions, source)
         }
         Expr::Call(callee, arguments) => {
@@ -197,8 +197,8 @@ fn check_expr(
                 .iter()
                 .try_for_each(|argument| check_expr(argument, scopes, functions, source))
         }
-        Expr::AddressOf(_expr) => todo!(),
-        Expr::Deref(_expr) => todo!(),
+        Expr::AddressOf(expr) => check_expr(expr, scopes, functions, source),
+        Expr::Deref(expr) => check_expr(expr, scopes, functions, source),
     }
 }
 

@@ -454,7 +454,7 @@ int main() {
         vec![
             Statement::Decl(Type::Int, identifier("x")),
             Statement::Expr(Expr::Assign(
-                identifier("x"),
+                Box::new(var("x")),
                 Box::new(binary(
                     BinaryOp::Add,
                     Expr::Integer(1),
@@ -475,7 +475,7 @@ int main() {
         parse_stmts(source).unwrap(),
         vec![
             Statement::Decl(Type::Int, identifier("x")),
-            Statement::Expr(Expr::Assign(identifier("x"), Box::new(Expr::Integer(5)))),
+            Statement::Expr(Expr::Assign(Box::new(var("x")), Box::new(Expr::Integer(5)))),
             Statement::Return(binary(
                 BinaryOp::Add,
                 Expr::Variable(identifier("x")),
@@ -507,12 +507,15 @@ int main() {
     match statements.as_slice() {
         [
             Statement::Decl(_, x),
-            Statement::Expr(Expr::Assign(y, _)),
-            Statement::Return(Expr::Binary { lhs, .. }),
+            Statement::Expr(Expr::Assign(lhs, _)),
+            Statement::Return(Expr::Binary { lhs: ret_lhs, .. }),
         ] => {
             assert_ident(x, "x", 22..23);
-            assert_ident(y, "x", 29..30);
             match lhs.as_ref() {
+                Expr::Variable(y) => assert_ident(y, "x", 29..30),
+                other => panic!("expected a variable assignment, got {other:?}"),
+            }
+            match ret_lhs.as_ref() {
                 Expr::Variable(z) => assert_ident(z, "x", 47..48),
                 other => panic!("expected a variable read, got {other:?}"),
             }
@@ -672,7 +675,7 @@ int main() {
             Statement::If {
                 condition: Expr::Integer(1),
                 then: Box::new(Statement::Expr(Expr::Assign(
-                    identifier("x"),
+                    Box::new(var("x")),
                     Box::new(Expr::Integer(2))
                 ))),
                 else_stmt: None,
@@ -680,11 +683,11 @@ int main() {
             Statement::If {
                 condition: Expr::Variable(identifier("x")),
                 then: Box::new(Statement::Expr(Expr::Assign(
-                    identifier("y"),
+                    Box::new(var("y")),
                     Box::new(Expr::Integer(1))
                 ))),
                 else_stmt: Some(Box::new(Statement::Expr(Expr::Assign(
-                    identifier("y"),
+                    Box::new(var("y")),
                     Box::new(Expr::Integer(2))
                 )))),
             },
@@ -705,7 +708,7 @@ int main() {
             Statement::While {
                 condition: Expr::Variable(identifier("z")),
                 body: Box::new(Statement::Expr(Expr::Assign(
-                    identifier("x"),
+                    Box::new(var("x")),
                     Box::new(Expr::Integer(1))
                 ))),
             },
@@ -713,7 +716,7 @@ int main() {
                 condition: Expr::Variable(identifier("y")),
                 body: Box::new(Statement::Block(Block {
                     statements: vec![Statement::Expr(Expr::Assign(
-                        identifier("z"),
+                        Box::new(var("z")),
                         Box::new(Expr::Integer(2)),
                     ))],
                 })),
@@ -755,7 +758,7 @@ int main() {
                 )),
                 Statement::Block(Block {
                     statements: vec![Statement::Expr(Expr::Assign(
-                        identifier("x"),
+                        Box::new(var("x")),
                         Box::new(Expr::Variable(identifier("i")),)
                     ))],
                 })
@@ -777,7 +780,7 @@ int main() {
                     Expr::Integer(1),
                 )),
                 Statement::Expr(Expr::Assign(
-                    identifier("x"),
+                    Box::new(var("x")),
                     Box::new(Expr::Variable(identifier("i")))
                 )),
             ),
@@ -785,7 +788,7 @@ int main() {
                 None,
                 None,
                 None,
-                Statement::Expr(Expr::Assign(identifier("x"), Box::new(Expr::Integer(1)))),
+                Statement::Expr(Expr::Assign(Box::new(var("x")), Box::new(Expr::Integer(1)))),
             ),
         ]
     );
@@ -811,23 +814,23 @@ int main() {
                 None,
                 Some(Expr::Variable(identifier("z"))),
                 None,
-                Statement::Expr(Expr::Assign(identifier("x"), Box::new(Expr::Integer(1)))),
+                Statement::Expr(Expr::Assign(Box::new(var("x")), Box::new(Expr::Integer(1)))),
             ),
             for_loop(
                 Some(Statement::Expr(Expr::Assign(
-                    identifier("i"),
+                    Box::new(var("i")),
                     Box::new(Expr::Integer(0))
                 ))),
                 None,
                 None,
                 Statement::Expr(Expr::Assign(
-                    identifier("x"),
+                    Box::new(var("x")),
                     Box::new(Expr::Variable(identifier("i")))
                 )),
             ),
             for_loop(
                 Some(Statement::Expr(Expr::Assign(
-                    identifier("i"),
+                    Box::new(var("i")),
                     Box::new(Expr::Integer(0))
                 ))),
                 Some(binary(
@@ -837,13 +840,13 @@ int main() {
                 )),
                 None,
                 Statement::Expr(Expr::Assign(
-                    identifier("x"),
+                    Box::new(var("x")),
                     Box::new(Expr::Variable(identifier("i")))
                 )),
             ),
             for_loop(
                 Some(Statement::Expr(Expr::Assign(
-                    identifier("i"),
+                    Box::new(var("i")),
                     Box::new(Expr::Integer(0))
                 ))),
                 Some(binary(
@@ -854,7 +857,7 @@ int main() {
                 None,
                 Statement::Block(Block {
                     statements: vec![Statement::Expr(Expr::Assign(
-                        identifier("x"),
+                        Box::new(var("x")),
                         Box::new(Expr::Variable(identifier("i")),)
                     ))],
                 }),
@@ -876,10 +879,10 @@ int main() {
         parse_stmts(source).unwrap(),
         vec![
             Statement::Expr(Expr::Assign(
-                identifier("a"),
-                Box::new(Expr::Assign(identifier("b"), Box::new(Expr::Integer(3))),)
+                Box::new(var("a")),
+                Box::new(Expr::Assign(Box::new(var("b")), Box::new(Expr::Integer(3))),)
             )),
-            Statement::Expr(Expr::Assign(identifier("a"), Box::new(Expr::Integer(3)))),
+            Statement::Expr(Expr::Assign(Box::new(var("a")), Box::new(Expr::Integer(3)))),
         ]
     );
 }
@@ -905,7 +908,7 @@ int main() {
                 Expr::Integer(3),
             )),
             Some(Expr::Assign(
-                identifier("i"),
+                Box::new(var("i")),
                 Box::new(binary(
                     BinaryOp::Add,
                     Expr::Variable(identifier("i")),
@@ -913,7 +916,7 @@ int main() {
                 )),
             )),
             Statement::Expr(Expr::Assign(
-                identifier("x"),
+                Box::new(var("x")),
                 Box::new(Expr::Variable(identifier("i")))
             )),
         )]
@@ -943,11 +946,11 @@ int main() {
             then: Box::new(Statement::If {
                 condition: Expr::Variable(identifier("b")),
                 then: Box::new(Statement::Expr(Expr::Assign(
-                    identifier("x"),
+                    Box::new(var("x")),
                     Box::new(Expr::Integer(1))
                 ))),
                 else_stmt: Some(Box::new(Statement::Expr(Expr::Assign(
-                    identifier("x"),
+                    Box::new(var("x")),
                     Box::new(Expr::Integer(2))
                 )))),
             }),
@@ -1005,7 +1008,7 @@ int main() {
         vec![Statement::Block(Block {
             statements: vec![
                 Statement::Decl(Type::Int, identifier("x")),
-                Statement::Expr(Expr::Assign(identifier("x"), Box::new(Expr::Integer(1)))),
+                Statement::Expr(Expr::Assign(Box::new(var("x")), Box::new(Expr::Integer(1)))),
             ],
         })]
     );
@@ -1215,4 +1218,60 @@ int* id(int *p, long **q) {
             body: vec![Statement::Return(Expr::Variable(identifier("p")))],
         }]
     );
+}
+
+fn assign(lhs: Expr, rhs: Expr) -> Expr {
+    Expr::Assign(Box::new(lhs), Box::new(rhs))
+}
+
+#[test]
+fn parse_deref_assignments() {
+    use Expr::Integer as int;
+
+    for (source, expected) in [
+        (
+            "*p = 1;",
+            assign(Expr::Deref(Box::new(var("p"))), int(1)),
+        ),
+        (
+            "**pp = 3;",
+            assign(
+                Expr::Deref(Box::new(Expr::Deref(Box::new(var("pp"))))),
+                int(3),
+            ),
+        ),
+        // assignment is right associative through the deref lhs
+        (
+            "*p = *q = 0;",
+            assign(
+                Expr::Deref(Box::new(var("p"))),
+                assign(Expr::Deref(Box::new(var("q"))), int(0)),
+            ),
+        ),
+        (
+            "int main() { int *p; *p = 1; }",
+            assign(Expr::Deref(Box::new(var("p"))), int(1)),
+        ),
+    ] {
+        if source.contains("int main") {
+            let program = parse_program(source).unwrap();
+            assert_eq!(
+                program.functions[0].body,
+                vec![
+                    Statement::Decl(ptr(Type::Int), identifier("p")),
+                    Statement::Expr(expected),
+                ],
+                "{source}"
+            );
+        } else {
+            assert_eq!(parse(source).unwrap(), vec![expected], "{source}");
+        }
+    }
+}
+
+#[test]
+fn parse_assignment_to_non_lvalue_is_rejected() {
+    for source in ["&x = 1;", "*p + 1 = 2;", "p() = 1;"] {
+        assert!(parse(source).is_err(), "{source}");
+    }
 }
