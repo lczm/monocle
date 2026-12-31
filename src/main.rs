@@ -21,9 +21,6 @@ struct Cli {
     #[arg(short, long)]
     ir: bool,
 
-    #[arg(long)]
-    ast_emit: bool,
-
     #[arg(short, long, conflicts_with_all = ["lex", "parse"], requires = "file")]
     run: bool,
 }
@@ -49,11 +46,6 @@ fn main() -> miette::Result<()> {
 
     // analysis step
     monocle::analyze(&program, &source)?;
-
-    if cli.ast_emit {
-        print!("{}", monocle::ast_codegen(program)?);
-        return Ok(());
-    }
 
     if cli.ir {
         let module = monocle::lower::lower(&program).expect("internal compiler error");

@@ -1,5 +1,4 @@
 mod analysis;
-mod ast_codegen;
 mod codegen;
 mod errors;
 pub mod ir;
@@ -7,7 +6,6 @@ mod lexer;
 pub mod lower;
 mod parser;
 
-pub use ast_codegen::ast_codegen;
 pub use codegen::codegen;
 pub use errors::{AnalysisError, AppError, CodegenError, LexError, ParseError};
 pub use lexer::{Token, TokenKind};
