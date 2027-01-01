@@ -65,11 +65,22 @@ fn load_suffix(ty: &Type) -> &'static str {
         Type::Char => "lbu",
         Type::Int => "lw",
         Type::Long => "ld",
-        Type::Ptr(_) => todo!(),
+        // pointers are always 8 bytes
+        Type::Ptr(_) => "ld",
+    }
+}
+
+fn store_suffix(ty: &Type) -> &'static str {
+    match ty {
+        Type::Char => "sb",
+        Type::Int => "sw",
+        Type::Long => "sd",
+        Type::Ptr(_) => "sd",
     }
 }
 
 fn load_operand(operand: &Operand, function: &Function, assembly: &mut String, register: &str) {
+    // reads the content of the slot
     match operand {
         Operand::Value(value) => {
             // read with the value's own width
@@ -91,6 +102,7 @@ fn load_operand(operand: &Operand, function: &Function, assembly: &mut String, r
 
 fn load_address(operand: &Operand, assembly: &mut String, register: &str) {
     match operand {
+        // only arithmetic on s0, gets to some destination and nothing is read
         Operand::Value(value) => {
             emit_line(
                 assembly,
@@ -102,6 +114,7 @@ fn load_address(operand: &Operand, assembly: &mut String, register: &str) {
         }
     }
 }
+
 fn emit_function(function: &Function, assembly: &mut String) -> Result<(), CodegenError> {
     let total_size = frame_size(function);
 
@@ -305,9 +318,31 @@ fn emit_instruction(instruction: &Instruction, function: &Function, assembly: &m
                 emit_line(assembly, &format!("sd a0, {}(s0)", slot_offset(*dst)));
             }
         }
-        Instruction::SlotAddr { slot, dst } => todo!(),
-        Instruction::LoadDeref { dst, addr, ty } => todo!(),
-        Instruction::StoreDeref { addr, value, ty } => todo!(),
+        // &x
+        Instruction::SlotAddr { slot, dst } => {
+            // load the address of slot into t0
+            load_address(&Operand::Value(*slot), assembly, "t0");
+            // destination of &x must be the address of x
+            emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
+        }
+        // load a *ptr
+        Instruction::LoadDeref { dst, addr, ty } => {
+            // addr (the pointer) stores what it is pointing to, go to where it is pointing to and put into t0
+            load_operand(addr, function, assembly, "t0");
+            // load the value from the address into the same register
+            emit_line(assembly, &format!("{} t0, 0(t0)", load_suffix(ty)));
+            // store from t0 into dst
+            emit_line(assembly, &format!("sd t0, {}(s0)", slot_offset(*dst)));
+        }
+        // *ptr = value
+        Instruction::StoreDeref { addr, value, ty } => {
+            // load the value into t0 first
+            load_operand(value, function, assembly, "t0");
+            // load destination of *ptr into addr (like in load deref)
+            load_operand(addr, function, assembly, "t1");
+            // store (width dependent on type) t1 = t0
+            emit_line(assembly, &format!("{} t0, 0(t1)", store_suffix(ty)));
+        }
     }
 }
 
