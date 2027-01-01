@@ -204,3 +204,80 @@ fn loads_use_the_values_type_width() {
         ],
     );
 }
+
+#[test]
+fn slot_addr_computes_local_address_without_reading_memory() {
+    let asm = build_asm(&[], |b| {
+        let x = b.temp(Type::Int);
+        let ptr = b.temp(Type::Ptr(Box::new(Type::Int)));
+        b.push(Instruction::SlotAddr { slot: x, dst: ptr });
+    });
+    assert_asm(&asm, &["addi t0, s0, 0", "sd t0, 8(s0)"]);
+}
+
+#[test]
+fn load_deref_reads_pointer_with_ld_then_pointee_with_its_width() {
+    let asm = build_asm(&[], |b| {
+        let ptr = b.temp(Type::Ptr(Box::new(Type::Int)));
+        let int_dst = b.temp(Type::Int);
+        let char_ptr = b.temp(Type::Ptr(Box::new(Type::Char)));
+        let char_dst = b.temp(Type::Char);
+        let long_dst = b.temp(Type::Long);
+        b.push(Instruction::LoadDeref {
+            dst: int_dst,
+            addr: Operand::Value(ptr),
+            ty: Type::Int,
+        });
+        b.push(Instruction::LoadDeref {
+            dst: char_dst,
+            addr: Operand::Value(char_ptr),
+            ty: Type::Char,
+        });
+        b.push(Instruction::LoadDeref {
+            dst: long_dst,
+            addr: Operand::Value(ptr),
+            ty: Type::Long,
+        });
+    });
+    assert_asm(&asm, &["ld t0, 0(s0)", "lw t0, 0(t0)", "sd t0, 8(s0)"]);
+    assert_asm(&asm, &["ld t0, 16(s0)", "lbu t0, 0(t0)", "sd t0, 24(s0)"]);
+    assert_asm(&asm, &["ld t0, 0(s0)", "ld t0, 0(t0)", "sd t0, 32(s0)"]);
+}
+
+#[test]
+fn store_deref_stores_the_pointee_width_at_the_address() {
+    let asm = build_asm(&[], |b| {
+        let ptr = b.temp(Type::Ptr(Box::new(Type::Int)));
+        let value = b.temp(Type::Int);
+        b.push(Instruction::StoreDeref {
+            addr: Operand::Value(ptr),
+            value: Operand::Value(value),
+            ty: Type::Int,
+        });
+    });
+    assert_asm(&asm, &["lw t0, 8(s0)", "ld t1, 0(s0)", "sw t0, 0(t1)"]);
+
+    let char_store = build_asm(&[], |b| {
+        let ptr = b.temp(Type::Ptr(Box::new(Type::Char)));
+        b.push(Instruction::StoreDeref {
+            addr: Operand::Value(ptr),
+            value: Operand::Int(7),
+            ty: Type::Char,
+        });
+    });
+    assert_asm(&char_store, &["li t0, 7", "ld t1, 0(s0)", "sb t0, 0(t1)"]);
+
+    let ptr_store = build_asm(&[], |b| {
+        let pp = b.temp(Type::Ptr(Box::new(Type::Ptr(Box::new(Type::Int)))));
+        let p = b.temp(Type::Ptr(Box::new(Type::Int)));
+        b.push(Instruction::StoreDeref {
+            addr: Operand::Value(pp),
+            value: Operand::Value(p),
+            ty: Type::Ptr(Box::new(Type::Int)),
+        });
+    });
+    assert_asm(
+        &ptr_store,
+        &["ld t0, 8(s0)", "ld t1, 0(s0)", "sd t0, 0(t1)"],
+    );
+}
