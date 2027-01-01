@@ -34,6 +34,8 @@ example_test!(while_loop, "while.c", 3);
 example_test!(char_promotion, "char_promotion.c", 11);
 example_test!(for_scope, "for_scope.c", 5);
 example_test!(pointer, "pointer.c", 10);
+example_test!(pointer_write, "pointer_write.c", 10);
+example_test!(pointer_double, "pointer_double.c", 3);
 
 fn check_example(file: &str, expected: i32) {
     assert!(

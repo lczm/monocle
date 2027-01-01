@@ -355,25 +355,44 @@ impl AstLowerer {
                 Ok(Operand::Value(dst))
             }
             Expr::Assign(lhs, rhs) => {
-                let Expr::Variable(identifier) = lhs.as_ref() else {
-                    todo!("todo pointer assignment")
-                };
-                let rhs = self.lower_expr(rhs)?;
-                let (slot, ty) = self.lookup(&identifier.name);
-                self.builder.push(Instruction::Store {
-                    addr: Operand::Value(slot),
-                    value: rhs,
-                    ty: ty.clone(),
-                });
-                // the value of an assignment expr is the stored value
-                // but converted to the lhs type (ty) via identifier lookup
-                let dst = self.builder.temp(ty.clone());
-                self.builder.push(Instruction::Load {
-                    dst,
-                    addr: Operand::Value(slot),
-                    ty,
-                });
-                Ok(Operand::Value(dst))
+                match lhs.as_ref() {
+                    Expr::Variable(identifier) => {
+                        let rhs = self.lower_expr(rhs)?;
+                        let (slot, ty) = self.lookup(&identifier.name);
+                        self.builder.push(Instruction::Store {
+                            addr: Operand::Value(slot),
+                            value: rhs,
+                            ty: ty.clone(),
+                        });
+                        // the value of an assignment expr is the stored value
+                        // but converted to the lhs type (ty) via identifier lookup
+                        let dst = self.builder.temp(ty.clone());
+                        self.builder.push(Instruction::Load {
+                            dst,
+                            addr: Operand::Value(slot),
+                            ty,
+                        });
+                        Ok(Operand::Value(dst))
+                    }
+                    // *ptr = value
+                    // assignment always returns the assigned value
+                    Expr::Deref(ptr) => {
+                        let ty = self.expr_type(lhs);
+                        let lhs = self.lower_expr(ptr)?;
+                        let rhs = self.lower_expr(rhs)?;
+                        self.builder.push(Instruction::StoreDeref {
+                            addr: lhs,
+                            value: rhs,
+                            ty: ty.clone(),
+                        });
+                        // same as variable, need to convert into the lhs type
+                        let dst = self.builder.temp(ty.clone());
+                        self.builder
+                            .push(Instruction::LoadDeref { dst, addr: lhs, ty });
+                        Ok(Operand::Value(dst))
+                    }
+                    _ => unreachable!(),
+                }
             }
             Expr::Call(callee, args) => {
                 let mut lowered_args = Vec::new();
